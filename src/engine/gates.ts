@@ -262,13 +262,29 @@ export function evaluateExitGate(
     });
   }
 
-  // Evaluate Jupiter quote closest to requestedSizeUsd (if quotes were fetched)
-  if (metrics.jupiterExitQuotes.length > 0) {
+  // Evaluate the Jupiter quote closest to requestedSizeUsd. Without an executable quote the
+  // gate has not seen a sell route, so it reports UNKNOWN instead of passing on pool size alone.
+  if (metrics.jupiterExitQuotes.length === 0) {
+    findings.push({
+      code: 'EXIT_QUOTE_MISSING',
+      severity: 'UNKNOWN',
+      message: `No Jupiter sell quote was fetched for a $${requestedSizeUsd.toLocaleString()} exit; executable depth is unverified.`,
+      whatWouldResolve:
+        'Run the scan with Jupiter quotes enabled (default) or a deep probe for this asset.',
+    });
+  } else {
     const matchedQuote =
       metrics.jupiterExitQuotes.find((q) => q.sizeUsd >= requestedSizeUsd) ??
       metrics.jupiterExitQuotes[metrics.jupiterExitQuotes.length - 1];
 
-    if (!matchedQuote.tradable) {
+    if (matchedQuote.requestFailed) {
+      findings.push({
+        code: 'EXIT_QUOTE_REQUEST_FAILED',
+        severity: 'UNKNOWN',
+        message: `Jupiter quote request for $${matchedQuote.sizeUsd.toLocaleString()} failed (${matchedQuote.error ?? 'no response'}); executable depth is unverified.`,
+        whatWouldResolve: 'Retry the quote; a failed request is not evidence of a missing route.',
+      });
+    } else if (!matchedQuote.tradable) {
       findings.push({
         code: 'NO_EXECUTABLE_EXIT_ROUTE',
         severity: 'BLOCKED',

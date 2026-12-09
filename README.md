@@ -153,7 +153,8 @@ pnpm test
 pnpm build
 
 # Data pipelines (requires COINGECKO_API_KEY)
-pnpm scan                          # Scan all 52 Kamino markets -> out/leaderboard.json + out/cards/
+pnpm scan                          # Scan all 52 Kamino markets with one Jupiter sell quote per asset -> out/leaderboard.json + out/cards/
+pnpm scan --no-jupiter             # Faster scan without quotes; Exit reports UNKNOWN where depth is unverified
 pnpm card -- --symbol ONyc         # Deep probe (Jupiter $10K/$100K/$1M + 90d CG OHLCV) for one asset
 pnpm replay                        # Run 90-day replay for ONyc
 pnpm replay -- --symbol syrupUSDC  # Run 90-day replay for any Kamino symbol

@@ -105,6 +105,71 @@ describe('rebonka deterministic gates', () => {
     assert.ok(res.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT'));
   });
 
+  it('reports UNKNOWN on Exit when no sell quote exists or the request failed', () => {
+    const metrics: ExitMetrics = {
+      kaminoCollateralUsd: 10_000_000,
+      poolsCount: 5,
+      mainPoolName: 'X / USDC',
+      mainPoolDex: 'orca',
+      mainPoolAddress: 'pool',
+      mainPoolReserveUsd: 8_000_000,
+      summedPoolsReserveUsd: 9_000_000,
+      exitCoverageMainPoolPct: 80,
+      exitCoverageAllPoolsPct: 90,
+      collateralToMainPoolMultiple: 1.25,
+      ohlcvDaysSampled: 0,
+      worstSingleDayWickPct: null,
+      daysWickBelowMinus1Pct: 0,
+      dexExitClock: 'Seconds–minutes (Solana DEX)',
+      issuerRedemptionClock: null,
+      maxLtv: 0.75,
+      liquidationThreshold: 0.85,
+      minLiquidationBonusPct: 2,
+      maxLiquidationBonusPct: 5,
+      dexLiquidationFeasible: null,
+      jupiterExitQuotes: [],
+    };
+
+    const none = evaluateExitGate(metrics, 100_000, thresholds, ['r3']);
+    assert.equal(none.status, 'UNKNOWN');
+    assert.ok(none.findings.find((f) => f.code === 'EXIT_QUOTE_MISSING')?.whatWouldResolve);
+
+    const failed = evaluateExitGate(
+      {
+        ...metrics,
+        jupiterExitQuotes: [
+          { sizeUsd: 100_000, tradable: false, requestFailed: true, error: 'HTTP 429' },
+        ],
+      },
+      100_000,
+      thresholds,
+      ['r3'],
+    );
+    assert.equal(failed.status, 'UNKNOWN');
+    assert.ok(!failed.findings.some((f) => f.code === 'NO_EXECUTABLE_EXIT_ROUTE'));
+
+    const quoted = evaluateExitGate(
+      {
+        ...metrics,
+        jupiterExitQuotes: [
+          {
+            sizeUsd: 100_000,
+            tradable: true,
+            outUsdc: 99_900,
+            effectivePriceUsd: 0.999,
+            vsRefNavPct: -0.1,
+            priceImpactPct: 0.05,
+            venues: ['Orca'],
+          },
+        ],
+      },
+      100_000,
+      thresholds,
+      ['r3'],
+    );
+    assert.equal(quoted.status, 'PASS');
+  });
+
   it('blocks nOPAL on Exit due to 0.077% exit coverage and NO_ROUTES_FOUND at $100K', () => {
     const metrics: ExitMetrics = {
       kaminoCollateralUsd: 14_976_190,
