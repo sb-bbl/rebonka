@@ -83,6 +83,8 @@ export interface EntryMetrics {
 }
 
 export interface ExitQuoteSnapshot {
+  /** True when the quote request itself failed (network, rate limit); says nothing about the route. */
+  requestFailed?: boolean;
   sizeUsd: number;
   tradable: boolean;
   outUsdc?: number;

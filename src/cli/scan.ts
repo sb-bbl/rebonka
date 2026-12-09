@@ -138,7 +138,8 @@ async function main() {
       mintFilter,
       marketFilter,
       deep,
-      includeJupiter: deep || Boolean(args.jupiter),
+      // One sell quote per asset at the requested size is on by default: the Exit gate needs it.
+      includeJupiter: !args['no-jupiter'],
       includeOhlcv: deep || Boolean(args.ohlcv),
       persistOutDir: outDir,
     },

@@ -438,6 +438,7 @@ export async function runKaminoScan(deps: {
           md.jupiterQuotes.push({
             sizeUsd,
             tradable: false,
+            requestFailed: true,
             error: err instanceof Error ? err.message : 'Quote error',
           });
         }
