@@ -184,13 +184,11 @@ function summarizeCardReason(c: FeasibilityCard): { primaryReason: string; short
     if (c.gates.entry.findings.some((f) => f.code === 'POOL_NAV_DISLOCATION_SEVERE')) {
       shortTags.push(`Pool price ${en.poolVsNavPct}% vs NAV`);
     }
-    if (ac.hasDefaultFrozenState || ac.hasPermanentDelegate || ac.hasTransferHook || ac.hasPausable) {
+    if (c.gates.access.status === 'BLOCKED') {
       const exts: string[] = [];
-      if (ac.hasDefaultFrozenState) exts.push('frozen');
-      if (ac.hasPermanentDelegate) exts.push('delegate');
-      if (ac.hasTransferHook) exts.push('hook');
-      if (ac.hasPausable) exts.push('pausable');
-      shortTags.push(`Token-2022 restricted (${exts.join('/')})`);
+      if (ac.hasDefaultFrozenState) exts.push('accounts frozen by default');
+      if (ac.isPaused) exts.push('transfers paused');
+      if (exts.length > 0) shortTags.push(`Token-2022 restricted (${exts.join(', ')})`);
     }
     const primaryReason =
       shortTags.slice(0, 2).join(' · ') ||

@@ -5,9 +5,10 @@
   "calibrationNotes": "Calibrated on live CoinGecko Pro Onchain API, Kamino Finance API, Jupiter quotes, Solana RPC, and 90-day ONyc borrow history (42/90 = 46.7% days under $100K free liquidity).",
   "access": {
     "blockOnDefaultFrozen": true,
-    "blockOnPausable": true,
-    "blockOnPermanentDelegate": true,
-    "blockOnTransferHook": true,
+    "blockOnPaused": true,
+    "unknownOnActiveTransferHook": true,
+    "warnOnPausable": true,
+    "warnOnPermanentDelegate": true,
     "warnOnFreezeAuthority": true,
     "warnOnMintAuthority": true,
     "warnTop10HoldersPct": 90.0,

@@ -42,7 +42,7 @@ From a live scan of Kamino (`52` markets, `77` collateral reserves, `64` unique 
 
 Every collateral reserve is evaluated across three deterministic gates configured in [`config/thresholds.json`](config/thresholds.json) and implemented in [`src/engine/gates.ts`](src/engine/gates.ts):
 
-1. **Gate 1 — Access:** Solana RPC `mintAuthority`, `freezeAuthority`, Token-2022 extensions (`defaultAccountState`, `permanentDelegate`, `pausableConfig`, `transferHook`), holder concentration (`top 10 > 90%`), GeckoTerminal score, and off-Solana issuer redemption clock ([`config/issuer-routes.json`](config/issuer-routes.json)).
+1. **Gate 1 — Access:** Solana RPC `mintAuthority`, `freezeAuthority` and the live state of Token-2022 extensions. Blocked only by what stops a holder today: `defaultAccountState` frozen, or `pausable` currently paused. Issuer powers that exist but are idle (`permanentDelegate`, pause authority) are warnings; a `transferHook` with a program set is `UNKNOWN` until inspected, and one with no program is noted as inactive. Also holder concentration (`top 10 > 90%`), GeckoTerminal score, and off-Solana issuer redemption clock ([`config/issuer-routes.json`](config/issuer-routes.json)).
 2. **Gate 2 — Entry:** Kamino free borrow liquidity (`< $100K` blocked, `< $1M` warn), borrow utilization (`>= 98%` blocked, `>= 90%` warn), pool vs NAV spread, and stale pool detection (`24h vol < $1,000` or last trade `> 12h`).
 3. **Gate 3 — Exit:** Exit coverage (`< 1%` blocked, `< 25%` warn), live Jupiter sell quotes at `$10K`, `$100K`, and `$1M` (`>= 5%` impact blocked, `>= 1%` warn), effective discount vs NAV, and 90-day CoinGecko OHLCV worst intraday wick (`<= -2%` warn).
 

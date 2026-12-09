@@ -1570,9 +1570,9 @@
     function gateLine(kind, gate) {
       const m = gate.metrics;
       if (kind === 'access') {
-        if (gate.status === 'BLOCKED') return 'Token-2022 restrictions (frozen/delegate/hook) active on-chain';
+        if (gate.status === 'BLOCKED') return 'Token-2022: accounts frozen by default or transfers paused';
         if (gate.status === 'UNKNOWN') return 'Swappable on DEX; primary issuer redeem on Solana unverified';
-        if (gate.status === 'WARN') return `${m.tokenStandard}; issuer holds freeze/mint keys`;
+        if (gate.status === 'WARN') return `${m.tokenStandard}; issuer holds control keys (freeze, mint, pause or delegate)`;
         return 'Permissionless Solana SPL token';
       }
       if (kind === 'entry') {

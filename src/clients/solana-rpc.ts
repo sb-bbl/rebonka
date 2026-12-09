@@ -26,6 +26,12 @@ export interface OnchainMintInspection {
     hasDefaultFrozenState: boolean;
     hasPausable: boolean;
     hasTransferFee: boolean;
+    /** Program the transferHook extension points to; null when the extension is absent or unset. */
+    transferHookProgramId: string | null;
+    /** Address held by the permanentDelegate extension; null when absent or unset. */
+    permanentDelegate: string | null;
+    /** True only when the pausable extension is present and transfers are paused right now. */
+    isPaused: boolean;
   };
 }
 
@@ -100,6 +106,9 @@ export class SolanaRpcClient {
             hasDefaultFrozenState: false,
             hasPausable: false,
             hasTransferFee: false,
+            transferHookProgramId: null,
+            permanentDelegate: null,
+            isPaused: false,
           },
         };
       }
@@ -108,6 +117,11 @@ export class SolanaRpcClient {
       const extensions = info.extensions ?? [];
       const extNames = new Set(extensions.map((e) => e.extension));
       const defaultState = extensions.find((e) => e.extension === 'defaultAccountState');
+      const extState = (name: string): Record<string, unknown> | undefined =>
+        extensions.find((e) => e.extension === name)?.state;
+      const strOrNull = (v: unknown): string | null =>
+        typeof v === 'string' && v.length > 0 ? v : null;
+      const pausableState = extState('pausable') ?? extState('pausableConfig');
       const isDefaultFrozen =
         defaultState?.state?.accountState === 'frozen' ||
         defaultState?.state?.state === 'frozen';
@@ -135,6 +149,9 @@ export class SolanaRpcClient {
           hasDefaultFrozenState: Boolean(isDefaultFrozen),
           hasPausable: extNames.has('pausable') || extNames.has('pausableConfig'),
           hasTransferFee: extNames.has('transferFeeConfig'),
+          transferHookProgramId: strOrNull(extState('transferHook')?.programId),
+          permanentDelegate: strOrNull(extState('permanentDelegate')?.delegate),
+          isPaused: pausableState?.paused === true,
         },
       };
     });
