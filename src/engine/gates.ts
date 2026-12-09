@@ -268,7 +268,7 @@ export function evaluateExitGate(
     findings.push({
       code: 'EXIT_QUOTE_MISSING',
       severity: 'UNKNOWN',
-      message: `No Jupiter sell quote was fetched for a $${requestedSizeUsd.toLocaleString()} exit; executable depth is unverified.`,
+      message: `No Jupiter sell quote was fetched for a $${requestedSizeUsd.toLocaleString('en-US')} exit; executable depth is unverified.`,
       whatWouldResolve:
         'Run the scan with Jupiter quotes enabled (default) or a deep probe for this asset.',
     });
@@ -281,7 +281,7 @@ export function evaluateExitGate(
       findings.push({
         code: 'EXIT_QUOTE_REQUEST_FAILED',
         severity: 'UNKNOWN',
-        message: `Jupiter quote request for $${matchedQuote.sizeUsd.toLocaleString()} failed (${matchedQuote.error ?? 'no response'}); executable depth is unverified.`,
+        message: `Jupiter quote request for $${matchedQuote.sizeUsd.toLocaleString('en-US')} failed (${matchedQuote.error ?? 'no response'}); executable depth is unverified.`,
         whatWouldResolve: 'Retry the quote; a failed request is not evidence of a missing route.',
       });
     } else if (!matchedQuote.tradable) {
