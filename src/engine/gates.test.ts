@@ -103,6 +103,23 @@ describe('rebonka deterministic gates', () => {
     assert.equal(res.status, 'BLOCKED');
     assert.ok(res.findings.some((f) => f.code === 'STALE_POOL_QUOTE'));
     assert.ok(res.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT'));
+
+    // Same stale pool with healthy borrow liquidity and a -5% gap: the gap alone must not block.
+    const healthyBorrow: EntryMetrics = {
+      ...metrics,
+      poolVsNavPct: -5,
+      primaryBorrowAvailableUsd: 5_000_000,
+      primaryBorrowUtilizationPct: 60,
+    };
+    const stale = evaluateEntryGate(healthyBorrow, thresholds, ['r2']);
+    assert.equal(stale.status, 'UNKNOWN');
+    assert.ok(stale.findings.find((f) => f.code === 'POOL_NAV_GAP_UNVERIFIED')?.whatWouldResolve);
+    assert.ok(!stale.findings.some((f) => f.code === 'POOL_NAV_DISLOCATION_SEVERE'));
+
+    // The same gap on an actively traded pool still blocks.
+    const live = evaluateEntryGate({ ...healthyBorrow, isStale: false }, thresholds, ['r2']);
+    assert.equal(live.status, 'BLOCKED');
+    assert.ok(live.findings.some((f) => f.code === 'POOL_NAV_DISLOCATION_SEVERE'));
   });
 
   it('blocks nOPAL on Exit due to 0.077% exit coverage and NO_ROUTES_FOUND at $100K', () => {

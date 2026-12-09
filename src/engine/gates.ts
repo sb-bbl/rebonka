@@ -163,6 +163,18 @@ export function evaluateEntryGate(
       message: 'CoinGecko NAV / reference price unavailable for this token.',
       whatWouldResolve: 'Map token mint to its CoinGecko coin ID or verified oracle NAV feed.',
     });
+  } else if (metrics.poolVsNavPct !== null && metrics.isStale) {
+    // A stale pool's last price is not a tradable price, so a gap against NAV measured on it
+    // cannot block Entry. Report the gap as unverified instead.
+    if (Math.abs(metrics.poolVsNavPct) >= t.warnPoolVsNavAbsPct) {
+      findings.push({
+        code: 'POOL_NAV_GAP_UNVERIFIED',
+        severity: 'UNKNOWN',
+        message: `Last pool price is ${metrics.poolVsNavPct > 0 ? '+' : ''}${metrics.poolVsNavPct}% from the CoinGecko NAV reference, but the pool is stale; the gap is unverified.`,
+        whatWouldResolve:
+          'Confirm the price with an executable Jupiter quote or a pool with recent two-way volume.',
+      });
+    }
   } else if (metrics.poolVsNavPct !== null) {
     const absDev = Math.abs(metrics.poolVsNavPct);
     if (absDev >= t.blockedPoolVsNavAbsPct) {
