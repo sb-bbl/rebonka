@@ -162,7 +162,7 @@ async function main() {
     `Markets: ${report.marketsScanned} | Collateral Reserves (>=${fmtUsd(minCollateralUsd)}): ${report.collateralReservesEvaluated} | Unique Mints: ${report.uniqueMintsEvaluated}`,
   );
   console.log(
-    `Routing: ⛔ BLOCKED=${report.counts.blocked} | 👀 WATCH=${report.counts.watch} | 👤 HUMAN_REVIEW=${report.counts.humanReview} | 🕰️ STALE=${report.counts.staleQuotes} | ⚡ RPC/CG Auth Diff=${report.counts.authorityDiscrepancies}`,
+    `Routing: ⛔ BLOCKED=${report.counts.blocked} | 👀 WATCH=${report.counts.watch} | 👤 HUMAN_REVIEW=${report.counts.humanReview} | 🕰️ STALE=${report.counts.staleQuotes} | ⚡ RPC/CG Auth Diff=${report.counts.authorityDiscrepancies} | 🔎 Auth read from RPC=${report.counts.authoritiesNotReported}`,
   );
   console.log(`Receipts saved: ${report.receiptsCount} -> ${receiptsDir}\n`);
 

@@ -40,7 +40,10 @@ export interface AccessMetrics {
   hasPausable: boolean;
   cgReportedMintAuthority: string | null;
   cgReportedFreezeAuthority: string | null;
+  /** CoinGecko /info explicitly says "no" for an authority that is active on-chain. */
   authorityDiscrepancy: boolean;
+  /** CoinGecko /info returned no value for an authority that is active on-chain. */
+  cgAuthorityNotReported: boolean;
   holdersCount: number | null;
   top10HoldersPct: number | null;
   gtScore: number | null;
