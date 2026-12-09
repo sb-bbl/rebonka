@@ -219,12 +219,12 @@ export async function runAssetReplay(deps: {
     if (freeUsd < thresholds.entry.blockedFreeBorrowLiquidityUsd) {
       entryStatus = 'BLOCKED';
       entryReasons.push(
-        `free ${target.borrowSymbol} $${freeUsd.toLocaleString()} < $${thresholds.entry.blockedFreeBorrowLiquidityUsd.toLocaleString()}`,
+        `free ${target.borrowSymbol} $${freeUsd.toLocaleString('en-US')} < $${thresholds.entry.blockedFreeBorrowLiquidityUsd.toLocaleString('en-US')}`,
       );
     } else if (freeUsd < thresholds.entry.warnFreeBorrowLiquidityUsd) {
       entryStatus = 'WARN';
       entryReasons.push(
-        `free ${target.borrowSymbol} $${freeUsd.toLocaleString()} < $${thresholds.entry.warnFreeBorrowLiquidityUsd.toLocaleString()}`,
+        `free ${target.borrowSymbol} $${freeUsd.toLocaleString('en-US')} < $${thresholds.entry.warnFreeBorrowLiquidityUsd.toLocaleString('en-US')}`,
       );
     }
 
@@ -254,7 +254,7 @@ export async function runAssetReplay(deps: {
         reason:
           entryReasons.length > 0
             ? entryReasons.join('; ')
-            : `free ${target.borrowSymbol} recovered to $${freeUsd.toLocaleString()} (util ${utilizationPct}%)`,
+            : `free ${target.borrowSymbol} recovered to $${freeUsd.toLocaleString('en-US')} (util ${utilizationPct}%)`,
       });
     }
     if (prevWickStatus !== null && exitWickStatus === 'WARN' && prevWickStatus !== 'WARN') {

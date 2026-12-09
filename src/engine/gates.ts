@@ -192,13 +192,13 @@ export function evaluateEntryGate(
       findings.push({
         code: 'BORROW_LIQUIDITY_SHUT',
         severity: 'BLOCKED',
-        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity on Kamino is $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString()} (< $${t.blockedFreeBorrowLiquidityUsd.toLocaleString()} threshold).`,
+        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity on Kamino is $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString('en-US')} (< $${t.blockedFreeBorrowLiquidityUsd.toLocaleString('en-US')} threshold).`,
       });
     } else if (metrics.primaryBorrowAvailableUsd < t.warnFreeBorrowLiquidityUsd) {
       findings.push({
         code: 'BORROW_LIQUIDITY_TIGHT',
         severity: 'WARN',
-        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity is tight at $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString()} (< $${t.warnFreeBorrowLiquidityUsd.toLocaleString()}).`,
+        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity is tight at $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString('en-US')} (< $${t.warnFreeBorrowLiquidityUsd.toLocaleString('en-US')}).`,
       });
     }
 
@@ -252,13 +252,13 @@ export function evaluateExitGate(
     findings.push({
       code: 'EXIT_COVERAGE_CRITICAL',
       severity: 'BLOCKED',
-      message: `Exit coverage is ${coverage}% (summed Solana pools $${metrics.summedPoolsReserveUsd.toLocaleString()} vs Kamino collateral $${metrics.kaminoCollateralUsd.toLocaleString()}; ${metrics.collateralToMainPoolMultiple ?? '∞'}× main pool).`,
+      message: `Exit coverage is ${coverage}% (summed Solana pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs Kamino collateral $${metrics.kaminoCollateralUsd.toLocaleString('en-US')}; ${metrics.collateralToMainPoolMultiple ?? '∞'}× main pool).`,
     });
   } else if (coverage < t.warnExitCoveragePct) {
     findings.push({
       code: 'EXIT_COVERAGE_THIN',
       severity: 'WARN',
-      message: `Exit coverage is ${coverage}% (< ${t.warnExitCoveragePct}% target; summed pools $${metrics.summedPoolsReserveUsd.toLocaleString()} vs $${metrics.kaminoCollateralUsd.toLocaleString()} collateral).`,
+      message: `Exit coverage is ${coverage}% (< ${t.warnExitCoveragePct}% target; summed pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs $${metrics.kaminoCollateralUsd.toLocaleString('en-US')} collateral).`,
     });
   }
 
@@ -272,7 +272,7 @@ export function evaluateExitGate(
       findings.push({
         code: 'NO_EXECUTABLE_EXIT_ROUTE',
         severity: 'BLOCKED',
-        message: `Jupiter returned no swap route to exit $${matchedQuote.sizeUsd.toLocaleString()} (${matchedQuote.error ?? 'NO_ROUTES_FOUND'}).`,
+        message: `Jupiter returned no swap route to exit $${matchedQuote.sizeUsd.toLocaleString('en-US')} (${matchedQuote.error ?? 'NO_ROUTES_FOUND'}).`,
       });
     } else {
       if (
@@ -282,7 +282,7 @@ export function evaluateExitGate(
         findings.push({
           code: 'EXIT_PRICE_IMPACT_CRITICAL',
           severity: 'BLOCKED',
-          message: `Jupiter exit at $${matchedQuote.sizeUsd.toLocaleString()} suffers ${matchedQuote.priceImpactPct}% price impact (>= ${t.blockedPriceImpactPct}% limit).`,
+          message: `Jupiter exit at $${matchedQuote.sizeUsd.toLocaleString('en-US')} suffers ${matchedQuote.priceImpactPct}% price impact (>= ${t.blockedPriceImpactPct}% limit).`,
         });
       } else if (
         matchedQuote.priceImpactPct !== undefined &&
@@ -291,7 +291,7 @@ export function evaluateExitGate(
         findings.push({
           code: 'EXIT_PRICE_IMPACT_ELEVATED',
           severity: 'WARN',
-          message: `Jupiter exit at $${matchedQuote.sizeUsd.toLocaleString()} has ${matchedQuote.priceImpactPct}% price impact.`,
+          message: `Jupiter exit at $${matchedQuote.sizeUsd.toLocaleString('en-US')} has ${matchedQuote.priceImpactPct}% price impact.`,
         });
       }
 
@@ -302,7 +302,7 @@ export function evaluateExitGate(
         findings.push({
           code: 'EXIT_DISCOUNT_SEVERE',
           severity: 'BLOCKED',
-          message: `Executable exit price at $${matchedQuote.sizeUsd.toLocaleString()} is ${matchedQuote.vsRefNavPct}% below NAV.`,
+          message: `Executable exit price at $${matchedQuote.sizeUsd.toLocaleString('en-US')} is ${matchedQuote.vsRefNavPct}% below NAV.`,
         });
       } else if (
         matchedQuote.vsRefNavPct !== undefined &&
@@ -311,7 +311,7 @@ export function evaluateExitGate(
         findings.push({
           code: 'EXIT_DISCOUNT_WARN',
           severity: 'WARN',
-          message: `Executable exit price at $${matchedQuote.sizeUsd.toLocaleString()} is ${matchedQuote.vsRefNavPct}% below NAV.`,
+          message: `Executable exit price at $${matchedQuote.sizeUsd.toLocaleString('en-US')} is ${matchedQuote.vsRefNavPct}% below NAV.`,
         });
       }
     }
@@ -400,8 +400,8 @@ export function buildFeasibilityCard(input: {
   const cov = input.exit.metrics.exitCoverageAllPoolsPct;
   const summary =
     cov !== null
-      ? `$${input.exit.metrics.kaminoCollateralUsd.toLocaleString()} Kamino collateral vs $${input.exit.metrics.summedPoolsReserveUsd.toLocaleString()} Solana pools (${cov}% exit coverage) -> ${routing}`
-      : `Kamino collateral $${input.exit.metrics.kaminoCollateralUsd.toLocaleString()} -> ${routing}`;
+      ? `$${input.exit.metrics.kaminoCollateralUsd.toLocaleString('en-US')} Kamino collateral vs $${input.exit.metrics.summedPoolsReserveUsd.toLocaleString('en-US')} Solana pools (${cov}% exit coverage) -> ${routing}`
+      : `Kamino collateral $${input.exit.metrics.kaminoCollateralUsd.toLocaleString('en-US')} -> ${routing}`;
 
   const bodyWithoutHash = {
     schemaVersion: 'rebonka-card-v1' as const,

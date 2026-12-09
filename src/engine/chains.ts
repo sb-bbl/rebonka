@@ -227,11 +227,11 @@ export function buildMatryoshkaChains(
         const badLeg = leg2Card.routing === 'BLOCKED' ? leg2Card : leg1Card;
         bottleneck = `${badLeg.asset.symbol} (${badLeg.asset.kaminoMarketName}) is BLOCKED`;
       } else if (safeMaxDepositUsd === leg1DexCap) {
-        bottleneck = `Leg 1 DEX exit (${leg1Card.asset.symbol}: 25% of $${Math.round(leg1Card.gates.exit.metrics.summedPoolsReserveUsd).toLocaleString()})`;
+        bottleneck = `Leg 1 DEX exit (${leg1Card.asset.symbol}: 25% of $${Math.round(leg1Card.gates.exit.metrics.summedPoolsReserveUsd).toLocaleString('en-US')})`;
       } else if (safeMaxDepositUsd === leg2ScaledCap) {
-        bottleneck = `Leg 2 DEX exit (${leg2Card.asset.symbol}: 25% of $${Math.round(leg2Card.gates.exit.metrics.summedPoolsReserveUsd).toLocaleString()})`;
+        bottleneck = `Leg 2 DEX exit (${leg2Card.asset.symbol}: 25% of $${Math.round(leg2Card.gates.exit.metrics.summedPoolsReserveUsd).toLocaleString('en-US')})`;
       } else {
-        bottleneck = `Leg 1 free ${bestBorrow.symbol} borrow ($${bestBorrow.availableUsd.toLocaleString()})`;
+        bottleneck = `Leg 1 free ${bestBorrow.symbol} borrow ($${bestBorrow.availableUsd.toLocaleString('en-US')})`;
       }
 
       const cov1 = leg1Card.headline.exitCoveragePct ?? 0;
