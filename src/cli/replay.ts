@@ -82,7 +82,7 @@ async function main() {
     `Entry    : ⛔ BLOCKED=${s.entryBlockedDays}d (${s.entryBlockedPct}%) | ⚠️ WARN=${s.entryWarnDays}d | ✅ PASS=${s.entryPassDays}d`,
   );
   console.log(
-    `Extremes : Min free ${target.borrowSymbol}=$${s.minFreeLiquidityUsd.toLocaleString()} | Peak util=${s.peakUtilizationPct}% | Peak borrow APY=${s.peakBorrowApyPct}%`,
+    `Extremes : Min free ${target.borrowSymbol}=$${s.minFreeLiquidityUsd.toLocaleString('en-US')} | Peak util=${s.peakUtilizationPct}% | Peak borrow APY=${s.peakBorrowApyPct}%`,
   );
   console.log(
     `CG Wicks : ${s.wickAlertDays} days with pool wick <= ${thresholds.exit.warnWorst90dWickPct}% (worst=${s.worstWickPct ?? 'n/a'}%)`,
