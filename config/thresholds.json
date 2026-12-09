@@ -1,0 +1,41 @@
+{
+  "$schema": "rebonka-thresholds-v1",
+  "version": "1.0.0",
+  "calibratedAt": "2026-12-08",
+  "calibrationNotes": "Calibrated on live CoinGecko Pro Onchain API, Kamino Finance API, Jupiter quotes, Solana RPC, and 90-day ONyc borrow history (42/90 = 46.7% days under $100K free liquidity).",
+  "access": {
+    "blockOnDefaultFrozen": true,
+    "blockOnPausable": true,
+    "blockOnPermanentDelegate": true,
+    "blockOnTransferHook": true,
+    "warnOnFreezeAuthority": true,
+    "warnOnMintAuthority": true,
+    "warnTop10HoldersPct": 90.0,
+    "warnGtScoreBelow": 50.0
+  },
+  "entry": {
+    "stalePool24hVolumeUsd": 1000,
+    "staleLastTradeAgeHours": 12,
+    "blockedFreeBorrowLiquidityUsd": 100000,
+    "warnFreeBorrowLiquidityUsd": 1000000,
+    "blockedBorrowUtilizationPct": 98.0,
+    "warnBorrowUtilizationPct": 90.0,
+    "blockedPoolVsNavAbsPct": 3.0,
+    "warnPoolVsNavAbsPct": 0.5
+  },
+  "exit": {
+    "blockedExitCoveragePct": 1.0,
+    "warnExitCoveragePct": 25.0,
+    "blockedPriceImpactPct": 5.0,
+    "warnPriceImpactPct": 1.0,
+    "blockedEffectiveDiscountVsNavPct": -5.0,
+    "warnEffectiveDiscountVsNavPct": -1.0,
+    "warnWorst90dWickPct": -2.0,
+    "standardQuoteSizesUsd": [10000, 100000, 1000000]
+  },
+  "routing": {
+    "unknownAccessGoesTo": "WATCH",
+    "unknownExitGoesTo": "WATCH",
+    "unknownEntryGoesTo": "HUMAN_REVIEW"
+  }
+}

@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets (NEVER commit API keys)
+.env
+.env.local
+.env.*.local
+
+# Build output
+/dist/
+
+# Runtime caches & generated receipts/output
+/.cache/
+/out/
+/receipts/
+
+# OS & editors
+.DS_Store
+*.log

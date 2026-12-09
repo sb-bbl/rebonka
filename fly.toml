@@ -1,0 +1,37 @@
+# Fly.io configuration for rebonka private preview
+# Set secrets BEFORE deploying (never put secrets in this file!):
+#   fly secrets set COINGECKO_API_KEY="CG-..." UI_AUTH_USER="team" UI_AUTH_PASS="your-strong-password"
+
+app = "rebonka-preview"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  COINGECKO_BASE_URL = "https://pro-api.coingecko.com/api/v3"
+  SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com"
+  KAMINO_API_BASE_URL = "https://api.kamino.finance"
+  JUPITER_API_BASE_URL = "https://lite-api.jup.ag"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/healthz"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

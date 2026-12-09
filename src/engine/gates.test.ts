@@ -1,0 +1,154 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadThresholds } from '../config/thresholds.js';
+import {
+  breakEvenBorrowApyPct,
+  exitCoveragePct,
+  loopCapacityUsd,
+  maxLeverageFromLtv,
+  netLoopApyPct,
+} from './math.js';
+import {
+  evaluateAccessGate,
+  evaluateEntryGate,
+  evaluateExitGate,
+  resolveRouting,
+} from './gates.js';
+import { AccessMetrics, EntryMetrics, ExitMetrics } from './types.js';
+
+const thresholds = loadThresholds();
+
+describe('rebonka deterministic math', () => {
+  it('reproduces syrupUSDC and nOPAL loop math', () => {
+    const syrupLev = maxLeverageFromLtv(0.88);
+    assert.ok(Math.abs(syrupLev - 8.3333) < 0.01);
+    assert.equal(breakEvenBorrowApyPct(syrupLev, 4.96), 5.64);
+    assert.equal(netLoopApyPct(syrupLev, 4.96, 3.51), 15.59);
+    assert.equal(loopCapacityUsd(4_870_000, syrupLev), 664_091);
+
+    const nopalLev = maxLeverageFromLtv(0.75);
+    assert.equal(nopalLev, 4);
+    assert.equal(breakEvenBorrowApyPct(nopalLev, 10.79), 14.39);
+    assert.equal(netLoopApyPct(nopalLev, 10.79, 7.6), 20.36);
+  });
+
+  it('computes headline Exit Coverage accurately', () => {
+    assert.equal(exitCoveragePct(11_547, 14_976_190), 0.077);
+    assert.equal(exitCoveragePct(5_406_498, 41_141_111), 13.141);
+    assert.equal(exitCoveragePct(100_000, 0), null);
+  });
+});
+
+describe('rebonka routing rules (Section 6)', () => {
+  it('routes UNKNOWN on Access or Exit to WATCH, but UNKNOWN on Entry to HUMAN_REVIEW', () => {
+    assert.equal(resolveRouting('UNKNOWN', 'PASS', 'PASS', thresholds), 'WATCH');
+    assert.equal(resolveRouting('PASS', 'PASS', 'UNKNOWN', thresholds), 'WATCH');
+    assert.equal(resolveRouting('PASS', 'UNKNOWN', 'PASS', thresholds), 'HUMAN_REVIEW');
+    assert.equal(resolveRouting('PASS', 'BLOCKED', 'UNKNOWN', thresholds), 'BLOCKED');
+    assert.equal(resolveRouting('WARN', 'WARN', 'WARN', thresholds), 'HUMAN_REVIEW');
+  });
+});
+
+describe('rebonka deterministic gates', () => {
+  it('blocks Token-2022 permanentDelegate and flags RPC vs CoinGecko discrepancy', () => {
+    const metrics: AccessMetrics = {
+      tokenStandard: 'token-2022',
+      mintExists: true,
+      rpcMintAuthority: '2Q755RWTf9Wbw3JSY3zwmpLv7k2pfezsTbVmrsMjKoSM',
+      rpcFreezeAuthority: '2Q755RWTf9Wbw3JSY3zwmpLv7k2pfezsTbVmrsMjKoSM',
+      rpcExtensions: ['permanentDelegate'],
+      hasTransferHook: false,
+      hasPermanentDelegate: true,
+      hasDefaultFrozenState: false,
+      hasPausable: false,
+      cgReportedMintAuthority: null,
+      cgReportedFreezeAuthority: null,
+      authorityDiscrepancy: true,
+      holdersCount: 297,
+      top10HoldersPct: 98.4,
+      gtScore: 37.6,
+      solanaMintRedeemVerified: false,
+      issuerName: 'Nest Credit',
+    };
+
+    const res = evaluateAccessGate(metrics, thresholds, ['r1']);
+    assert.equal(res.status, 'BLOCKED');
+    assert.ok(res.findings.some((f) => f.code === 'TOKEN_2022_PERMANENT_DELEGATE'));
+    assert.ok(res.findings.some((f) => f.code === 'RPC_CG_AUTHORITY_DISCREPANCY'));
+  });
+
+  it('flags stale quote and blocks shut borrow liquidity on Entry', () => {
+    const metrics: EntryMetrics = {
+      cgNavPriceUsd: 1.12,
+      cgOnchainPriceUsd: 1.099,
+      kaminoOraclePriceUsd: 1.122,
+      mainPoolPriceUsd: 1.099,
+      poolVsNavPct: -1.85,
+      isStale: true,
+      mainPool24hVolUsd: 5.62,
+      total24hVolUsd: 5.62,
+      lastTradeTimestamp: '2026-12-07T18:20:26Z',
+      lastTradeAgeHours: 19.71,
+      primaryBorrowSymbol: 'USDC',
+      primaryBorrowAvailableUsd: 50_000,
+      primaryBorrowUtilizationPct: 99.5,
+      primaryBorrowApyPct: 12.0,
+      loopCapacityAtMaxLtvUsd: 16_667,
+      netLoopApyAtMaxLtvPct: 7.0,
+      breakEvenBorrowApyPct: 14.39,
+      borrowReserves: [],
+    };
+
+    const res = evaluateEntryGate(metrics, thresholds, ['r2']);
+    assert.equal(res.status, 'BLOCKED');
+    assert.ok(res.findings.some((f) => f.code === 'STALE_POOL_QUOTE'));
+    assert.ok(res.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT'));
+  });
+
+  it('blocks nOPAL on Exit due to 0.077% exit coverage and NO_ROUTES_FOUND at $100K', () => {
+    const metrics: ExitMetrics = {
+      kaminoCollateralUsd: 14_976_190,
+      poolsCount: 2,
+      mainPoolName: 'nOPAL / USDC',
+      mainPoolDex: 'meteora',
+      mainPoolAddress: '7gQAo33EVZkZx4md4wy4ydqdMnk6Y2869Ah1C6WLdUgp',
+      mainPoolReserveUsd: 10_879,
+      summedPoolsReserveUsd: 11_547,
+      exitCoverageMainPoolPct: 0.073,
+      exitCoverageAllPoolsPct: 0.077,
+      collateralToMainPoolMultiple: 1376.7,
+      ohlcvDaysSampled: 74,
+      worstSingleDayWickPct: -19.36,
+      daysWickBelowMinus1Pct: 34,
+      dexExitClock: 'Seconds–minutes (Solana DEX)',
+      issuerRedemptionClock: '1–4 days (off-Solana)',
+      maxLtv: 0.75,
+      liquidationThreshold: 0.85,
+      minLiquidationBonusPct: 2,
+      maxLiquidationBonusPct: 5,
+      dexLiquidationFeasible: false,
+      jupiterExitQuotes: [
+        {
+          sizeUsd: 10_000,
+          tradable: true,
+          outUsdc: 7900.25,
+          effectivePriceUsd: 0.8848,
+          vsRefNavPct: -21,
+          priceImpactPct: 19.367,
+          venues: ['Meteora DLMM'],
+        },
+        {
+          sizeUsd: 100_000,
+          tradable: false,
+          error: 'NO_ROUTES_FOUND',
+        },
+      ],
+    };
+
+    const res = evaluateExitGate(metrics, 100_000, thresholds, ['r3']);
+    assert.equal(res.status, 'BLOCKED');
+    assert.ok(res.findings.some((f) => f.code === 'EXIT_COVERAGE_CRITICAL'));
+    assert.ok(res.findings.some((f) => f.code === 'NO_EXECUTABLE_EXIT_ROUTE'));
+    assert.ok(res.findings.some((f) => f.code === 'DEX_LIQUIDATION_UNPROFITABLE'));
+  });
+});

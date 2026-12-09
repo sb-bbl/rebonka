@@ -1,0 +1,151 @@
+import { ReceiptEnvelope, ReceiptRecorder } from '../receipts/recorder.js';
+
+export const SPL_TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+export const TOKEN_2022_PROGRAM_ID = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+
+export interface MintExtensionInfo {
+  extension: string;
+  state: Record<string, unknown>;
+}
+
+export interface OnchainMintInspection {
+  mint: string;
+  exists: boolean;
+  ownerProgram: string | null;
+  tokenStandard: 'spl-token' | 'token-2022' | 'unknown';
+  decimals: number | null;
+  supplyRaw: string | null;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  extensions: MintExtensionInfo[];
+  riskFlags: {
+    hasMintAuthority: boolean;
+    hasFreezeAuthority: boolean;
+    hasTransferHook: boolean;
+    hasPermanentDelegate: boolean;
+    hasDefaultFrozenState: boolean;
+    hasPausable: boolean;
+    hasTransferFee: boolean;
+  };
+}
+
+interface JsonRpcAccount {
+  owner: string;
+  lamports: number;
+  data:
+    | {
+        program: string;
+        parsed: {
+          type: string;
+          info: {
+            decimals: number;
+            freezeAuthority: string | null;
+            isInitialized: boolean;
+            mintAuthority: string | null;
+            supply: string;
+            extensions?: MintExtensionInfo[];
+          };
+        };
+      }
+    | [string, string];
+}
+
+export class SolanaRpcClient {
+  constructor(
+    private readonly rpcUrl: string,
+    private readonly recorder: ReceiptRecorder,
+  ) {}
+
+  async inspectMints(mints: string[]): Promise<ReceiptEnvelope<OnchainMintInspection[]>> {
+    const body = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'getMultipleAccounts',
+      params: [mints, { encoding: 'jsonParsed' }],
+    };
+
+    const res = await fetch(this.rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const json = (await res.json()) as {
+      result?: { context?: { slot: number }; value: Array<JsonRpcAccount | null> };
+      error?: { code: number; message: string };
+    };
+
+    if (!res.ok || json.error || !json.result) {
+      throw new Error(`Solana RPC error (${res.status}): ${JSON.stringify(json.error ?? json)}`);
+    }
+
+    const inspections: OnchainMintInspection[] = mints.map((mint, idx) => {
+      const acc = json.result!.value[idx];
+      if (!acc || Array.isArray(acc.data) || acc.data.parsed?.type !== 'mint') {
+        return {
+          mint,
+          exists: Boolean(acc),
+          ownerProgram: acc?.owner ?? null,
+          tokenStandard: 'unknown',
+          decimals: null,
+          supplyRaw: null,
+          mintAuthority: null,
+          freezeAuthority: null,
+          extensions: [],
+          riskFlags: {
+            hasMintAuthority: false,
+            hasFreezeAuthority: false,
+            hasTransferHook: false,
+            hasPermanentDelegate: false,
+            hasDefaultFrozenState: false,
+            hasPausable: false,
+            hasTransferFee: false,
+          },
+        };
+      }
+
+      const info = acc.data.parsed.info;
+      const extensions = info.extensions ?? [];
+      const extNames = new Set(extensions.map((e) => e.extension));
+      const defaultState = extensions.find((e) => e.extension === 'defaultAccountState');
+      const isDefaultFrozen =
+        defaultState?.state?.accountState === 'frozen' ||
+        defaultState?.state?.state === 'frozen';
+
+      return {
+        mint,
+        exists: true,
+        ownerProgram: acc.owner,
+        tokenStandard:
+          acc.owner === TOKEN_2022_PROGRAM_ID
+            ? 'token-2022'
+            : acc.owner === SPL_TOKEN_PROGRAM_ID
+              ? 'spl-token'
+              : 'unknown',
+        decimals: info.decimals,
+        supplyRaw: info.supply,
+        mintAuthority: info.mintAuthority,
+        freezeAuthority: info.freezeAuthority,
+        extensions,
+        riskFlags: {
+          hasMintAuthority: Boolean(info.mintAuthority),
+          hasFreezeAuthority: Boolean(info.freezeAuthority),
+          hasTransferHook: extNames.has('transferHook'),
+          hasPermanentDelegate: extNames.has('permanentDelegate'),
+          hasDefaultFrozenState: Boolean(isDefaultFrozen),
+          hasPausable: extNames.has('pausable') || extNames.has('pausableConfig'),
+          hasTransferFee: extNames.has('transferFeeConfig'),
+        },
+      };
+    });
+
+    return this.recorder.record({
+      source: 'solana-rpc',
+      endpoint: `${this.rpcUrl}#getMultipleAccounts`,
+      method: 'POST',
+      params: { mints: mints.join(','), slot: json.result.context?.slot },
+      httpStatus: res.status,
+      data: inspections,
+    });
+  }
+}

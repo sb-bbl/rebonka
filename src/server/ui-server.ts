@@ -1,0 +1,597 @@
+import 'dotenv/config';
+import { timingSafeEqual } from 'node:crypto';
+import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { loadThresholds } from '../config/thresholds.js';
+import { ReceiptRecorder } from '../receipts/recorder.js';
+import { CoinGeckoClient } from '../clients/coingecko.js';
+import { KaminoClient } from '../clients/kamino.js';
+import { JupiterClient } from '../clients/jupiter.js';
+import { SolanaRpcClient } from '../clients/solana-rpc.js';
+import { runKaminoScan } from '../engine/scanner.js';
+import { buildMatryoshkaChains, loadAllCardsFromDir } from '../engine/chains.js';
+import { replayTargetFromCard, runAssetReplay } from '../engine/replay.js';
+import { FeasibilityCard } from '../engine/types.js';
+
+const ROOT = process.cwd();
+const OUT_DIR = join(ROOT, 'out');
+const CARDS_DIR = join(OUT_DIR, 'cards');
+const REPLAYS_DIR = join(OUT_DIR, 'replays');
+const RECEIPTS_DIR = join(ROOT, 'receipts');
+const WEB_DIR = join(ROOT, 'web');
+const HOST = process.env.HOST ?? '0.0.0.0';
+const PORT = Number(process.env.PORT ?? 3000);
+
+function checkBasicAuth(req: IncomingMessage, res: ServerResponse): boolean {
+  const user = process.env.UI_AUTH_USER;
+  const pass = process.env.UI_AUTH_PASS;
+  if (!user || !pass) return true;
+
+  const header = req.headers.authorization;
+  if (header && header.startsWith('Basic ')) {
+    try {
+      const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+      const colonIdx = decoded.indexOf(':');
+      if (colonIdx >= 0) {
+        const u = decoded.slice(0, colonIdx);
+        const p = decoded.slice(colonIdx + 1);
+        const expectedUser = Buffer.from(user, 'utf8');
+        const expectedPass = Buffer.from(pass, 'utf8');
+        const gotUser = Buffer.from(u, 'utf8');
+        const gotPass = Buffer.from(p, 'utf8');
+        if (
+          gotUser.length === expectedUser.length &&
+          gotPass.length === expectedPass.length &&
+          timingSafeEqual(gotUser, expectedUser) &&
+          timingSafeEqual(gotPass, expectedPass)
+        ) {
+          return true;
+        }
+      }
+    } catch {
+      // fall through to 401
+    }
+  }
+
+  res.writeHead(401, {
+    'www-authenticate': 'Basic realm="rebonka private preview", charset="UTF-8"',
+    'content-type': 'text/plain; charset=utf-8',
+  });
+  res.end('Authentication required');
+  return false;
+}
+
+let cachedLogoMap: Map<string, string> | null = null;
+
+function getTokenLogoMap(): Map<string, string> {
+  if (cachedLogoMap) return cachedLogoMap;
+  const map = new Map<string, string>();
+  const logosJsonPath = join(OUT_DIR, 'logos.json');
+  if (existsSync(logosJsonPath)) {
+    try {
+      const pre = JSON.parse(readFileSync(logosJsonPath, 'utf8')) as Record<string, string>;
+      for (const [mint, url] of Object.entries(pre)) {
+        if (mint && url) map.set(mint, url);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  if (existsSync(CARDS_DIR)) {
+    for (const f of readdirSync(CARDS_DIR)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const c = JSON.parse(readFileSync(join(CARDS_DIR, f), 'utf8')) as FeasibilityCard;
+        if (c.asset?.mint && c.asset?.imageUrl) map.set(c.asset.mint, c.asset.imageUrl);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  if (existsSync(RECEIPTS_DIR)) {
+    const dirs = readdirSync(RECEIPTS_DIR)
+      .map((d) => join(RECEIPTS_DIR, d))
+      .filter((p) => {
+        try {
+          return statSync(p).isDirectory();
+        } catch {
+          return false;
+        }
+      })
+      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+    for (const dir of dirs) {
+      for (const f of readdirSync(dir)) {
+        if (!f.includes('coingecko')) continue;
+        try {
+          const j = JSON.parse(readFileSync(join(dir, f), 'utf8')) as {
+            endpoint?: string;
+            response?: { data?: { attributes?: { address?: string; image_url?: string | null } } };
+          };
+          if (!j.endpoint?.endsWith('/info')) continue;
+          const attr = j.response?.data?.attributes;
+          if (attr?.address && attr.image_url && !attr.image_url.includes('missing.png')) {
+            if (!map.has(attr.address)) map.set(attr.address, attr.image_url);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+  cachedLogoMap = map;
+  return map;
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(body);
+}
+
+function sendHtml(res: ServerResponse, html: string) {
+  res.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(html);
+}
+
+function fmtCompactUsd(v: number | null | undefined): string {
+  if (v === null || v === undefined) return 'n/a';
+  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(2)}M`;
+  if (v >= 1_000) return `$${(v / 1_000).toFixed(1)}K`;
+  return `$${Math.round(v)}`;
+}
+
+function summarizeCardReason(c: FeasibilityCard): { primaryReason: string; shortTags: string[] } {
+  const allFindings = [
+    ...c.gates.exit.findings.map((f) => ({ gate: 'Exit', ...f })),
+    ...c.gates.entry.findings.map((f) => ({ gate: 'Entry', ...f })),
+    ...c.gates.access.findings.map((f) => ({ gate: 'Access', ...f })),
+  ];
+
+  const shortTags: string[] = [];
+  const ex = c.gates.exit.metrics;
+  const en = c.gates.entry.metrics;
+  const ac = c.gates.access.metrics;
+
+  if (c.routing === 'BLOCKED') {
+    if (ex.summedPoolsReserveUsd === 0) {
+      shortTags.push('No Solana DEX pools ($0)');
+    } else if (ex.exitCoverageAllPoolsPct !== null && ex.exitCoverageAllPoolsPct < 1) {
+      shortTags.push(
+        `Tiny exit pool (${ex.exitCoverageAllPoolsPct}% cov: ${fmtCompactUsd(ex.summedPoolsReserveUsd)} vs ${fmtCompactUsd(ex.kaminoCollateralUsd)})`,
+      );
+    }
+    if (c.gates.exit.findings.some((f) => f.code === 'NO_EXECUTABLE_EXIT_ROUTE')) {
+      shortTags.push(`No ${fmtCompactUsd(c.requestedSizeUsd)} swap route`);
+    } else if (c.gates.exit.findings.some((f) => f.code === 'EXIT_PRICE_IMPACT_CRITICAL')) {
+      shortTags.push('Exit slippage >5%');
+    }
+    if (c.gates.entry.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT')) {
+      shortTags.push(
+        `Borrow empty (${fmtCompactUsd(en.primaryBorrowAvailableUsd)} free ${en.primaryBorrowSymbol ?? ''})`.trim(),
+      );
+    } else if (c.gates.entry.findings.some((f) => f.code === 'NO_ACTIVE_BORROW_RESERVE')) {
+      shortTags.push('No active borrow reserve');
+    } else if (c.gates.entry.findings.some((f) => f.code === 'BORROW_UTILIZATION_CRITICAL')) {
+      shortTags.push(`Borrow util ${en.primaryBorrowUtilizationPct}%`);
+    }
+    if (c.gates.entry.findings.some((f) => f.code === 'POOL_NAV_DISLOCATION_SEVERE')) {
+      shortTags.push(`Pool price ${en.poolVsNavPct}% vs NAV`);
+    }
+    if (ac.hasDefaultFrozenState || ac.hasPermanentDelegate || ac.hasTransferHook || ac.hasPausable) {
+      const exts: string[] = [];
+      if (ac.hasDefaultFrozenState) exts.push('frozen');
+      if (ac.hasPermanentDelegate) exts.push('delegate');
+      if (ac.hasTransferHook) exts.push('hook');
+      if (ac.hasPausable) exts.push('pausable');
+      shortTags.push(`Token-2022 restricted (${exts.join('/')})`);
+    }
+    const primaryReason =
+      shortTags.slice(0, 2).join(' · ') ||
+      allFindings.find((f) => f.severity === 'BLOCKED')?.message ||
+      'Blocked by hard gate threshold';
+    return { primaryReason, shortTags };
+  }
+
+  if (c.routing === 'WATCH') {
+    if (c.gates.access.findings.some((f) => f.code === 'SOLANA_MINT_REDEEM_UNVERIFIED')) {
+      shortTags.push('Solana mint/redeem unverified');
+    }
+    if (ex.exitCoverageAllPoolsPct !== null && ex.exitCoverageAllPoolsPct < 25) {
+      shortTags.push(`Thin exit (${ex.exitCoverageAllPoolsPct}% cov)`);
+    }
+    if (en.primaryBorrowUtilizationPct !== null && en.primaryBorrowUtilizationPct >= 90) {
+      shortTags.push(`High borrow util (${en.primaryBorrowUtilizationPct}%)`);
+    }
+    const primaryReason =
+      shortTags.slice(0, 2).join(' · ') ||
+      allFindings.find((f) => f.severity === 'UNKNOWN')?.message ||
+      'Waiting on unverified Access/Exit route';
+    return { primaryReason, shortTags };
+  }
+
+  // HUMAN_REVIEW
+  if (ex.exitCoverageAllPoolsPct !== null && ex.exitCoverageAllPoolsPct >= 25) {
+    shortTags.push(`Healthy exit (${ex.exitCoverageAllPoolsPct.toFixed(1)}% cov)`);
+  } else if (ex.exitCoverageAllPoolsPct !== null) {
+    shortTags.push(`Moderate exit (${ex.exitCoverageAllPoolsPct.toFixed(1)}% cov)`);
+  }
+  if (en.primaryBorrowAvailableUsd !== null) {
+    shortTags.push(`${fmtCompactUsd(en.primaryBorrowAvailableUsd)} free ${en.primaryBorrowSymbol ?? ''}`.trim());
+  }
+  if (en.isStale) shortTags.push('Stale DEX volume');
+  const primaryReason = shortTags.slice(0, 2).join(' · ') || 'Passes hard gates; ready for review';
+  return { primaryReason, shortTags };
+}
+
+function findReceiptFile(receiptId: string): string | null {
+  if (!existsSync(RECEIPTS_DIR)) return null;
+  const safeId = receiptId.replace(/[^a-zA-Z0-9_.-]/g, '');
+  if (!safeId) return null;
+
+  const dirs = readdirSync(RECEIPTS_DIR)
+    .map((d) => join(RECEIPTS_DIR, d))
+    .filter((p) => {
+      try {
+        return statSync(p).isDirectory();
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+
+  for (const dir of dirs) {
+    const candidate = join(dir, `${safeId}.json`);
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function safeCardPath(cardId: string): string | null {
+  const safeName = cardId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const target = resolve(CARDS_DIR, `${safeName}.json`);
+  if (!target.startsWith(resolve(CARDS_DIR))) return null;
+  return existsSync(target) ? target : null;
+}
+
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  const pathname = url.pathname;
+
+  if (req.method === 'GET' && pathname === '/healthz') {
+    sendJson(res, 200, { ok: true, service: 'rebonka' });
+    return;
+  }
+
+  if (!checkBasicAuth(req, res)) return;
+
+  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+    const htmlPath = join(WEB_DIR, 'index.html');
+    if (!existsSync(htmlPath)) {
+      res.writeHead(404);
+      res.end('web/index.html not found');
+      return;
+    }
+    sendHtml(res, readFileSync(htmlPath, 'utf8'));
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/leaderboard') {
+    const lbPath = join(OUT_DIR, 'leaderboard.json');
+    if (!existsSync(lbPath)) {
+      sendJson(res, 404, { error: 'Run `pnpm scan` first to generate out/leaderboard.json' });
+      return;
+    }
+    const lb = JSON.parse(readFileSync(lbPath, 'utf8'));
+    const logoMap = getTokenLogoMap();
+    // Build symbol -> logo fallback map for derivative tokens (PT-ONyc -> ONyc, srONyc -> ONyc, PT-reUSD -> reUSD, PT-rkuSOL -> rkuSOL, aSOL -> SOL)
+    const symbolLogoMap = new Map<string, string>();
+    if (Array.isArray(lb.leaderboard)) {
+      for (const row of lb.leaderboard) {
+        const direct = logoMap.get(row.mint);
+        if (direct && row.symbol) symbolLogoMap.set(String(row.symbol).toUpperCase(), direct);
+      }
+      for (const row of lb.leaderboard) {
+        let img = logoMap.get(row.mint) ?? null;
+        if (!img && row.symbol) {
+          const sym = String(row.symbol);
+          const ptMatch = sym.match(/^PT-([^-]+)/i);
+          if (ptMatch) {
+            img = symbolLogoMap.get(ptMatch[1].toUpperCase()) ?? null;
+          } else if (/^sr/i.test(sym)) {
+            img = symbolLogoMap.get(sym.slice(2).toUpperCase()) ?? null;
+          } else if (/^aSOL$/i.test(sym)) {
+            img = symbolLogoMap.get('SOL') ?? null;
+          }
+        }
+        row.imageUrl = img;
+        const cp = safeCardPath(row.cardId);
+        if (cp) {
+          try {
+            const c = JSON.parse(readFileSync(cp, 'utf8')) as FeasibilityCard;
+            row.hasDeepData = (c.gates.exit.metrics.jupiterExitQuotes?.length ?? 0) > 0;
+            row.tokenStandard = c.gates.access.metrics.tokenStandard;
+            row.rpcExtensions = c.gates.access.metrics.rpcExtensions ?? [];
+            row.overallStatus = c.overallStatus;
+            row.routing = c.routing;
+            row.access = c.gates.access.status;
+            row.entry = c.gates.entry.status;
+            row.exit = c.gates.exit.status;
+            row.kaminoCollateralUsd = c.headline.kaminoCollateralUsd;
+            row.summedPoolsReserveUsd = c.headline.summedPoolsReserveUsd;
+            row.exitCoveragePct = c.headline.exitCoveragePct;
+            row.assetYieldApyPct = c.asset.assetYieldApyPct;
+            row.maxLtv = c.asset.maxLtv;
+            row.liquidationThreshold = c.gates.exit.metrics.liquidationThreshold;
+            const summary = summarizeCardReason(c);
+            row.primaryReason = summary.primaryReason;
+            row.reasonTags = summary.shortTags;
+            row.blockersCount = [
+              ...c.gates.access.findings,
+              ...c.gates.entry.findings,
+              ...c.gates.exit.findings,
+            ].filter((f) => f.severity === 'BLOCKED').length;
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+    sendJson(res, 200, lb);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/replay') {
+    const cardIdParam = url.searchParams.get('cardId');
+    const forceRefresh = url.searchParams.get('refresh') === '1';
+
+    if (!cardIdParam || cardIdParam === 'ONyc_47tfyE') {
+      const replayPath = join(OUT_DIR, 'replay-onyc-90d.json');
+      if (!existsSync(replayPath)) {
+        sendJson(res, 404, { error: 'Run `pnpm replay` first to generate out/replay-onyc-90d.json' });
+        return;
+      }
+      sendJson(res, 200, JSON.parse(readFileSync(replayPath, 'utf8')));
+      return;
+    }
+
+    const safeName = cardIdParam.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cachePath = join(REPLAYS_DIR, `${safeName}-90d.json`);
+    if (!forceRefresh && existsSync(cachePath)) {
+      sendJson(res, 200, JSON.parse(readFileSync(cachePath, 'utf8')));
+      return;
+    }
+
+    const cardPath = safeCardPath(cardIdParam);
+    if (!cardPath) {
+      sendJson(res, 404, { error: `Card not found: ${cardIdParam}` });
+      return;
+    }
+    const card = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;
+    const target = replayTargetFromCard(card);
+    if (!target) {
+      sendJson(res, 400, {
+        error: `${card.asset.symbol} (${card.asset.kaminoMarketName}) has no active borrow reserve to replay.`,
+      });
+      return;
+    }
+
+    const apiKey = process.env.COINGECKO_API_KEY;
+    if (!apiKey) {
+      sendJson(res, 400, { error: 'COINGECKO_API_KEY is not set in server environment.' });
+      return;
+    }
+
+    try {
+      const runId = `replay_${target.symbol}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const recorder = new ReceiptRecorder({ persistDir: join(RECEIPTS_DIR, runId) });
+      const cg = new CoinGeckoClient(
+        apiKey,
+        process.env.COINGECKO_BASE_URL ?? 'https://pro-api.coingecko.com/api/v3',
+        recorder,
+      );
+      const kamino = new KaminoClient(
+        process.env.KAMINO_API_BASE_URL ?? 'https://api.kamino.finance',
+        recorder,
+      );
+      const report = await runAssetReplay({
+        target,
+        cg,
+        kamino,
+        recorder,
+        thresholds: loadThresholds(),
+        days: 90,
+        persistFilePath: cachePath,
+      });
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Replay failed',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/chains') {
+    const safetyParam = Number(url.searchParams.get('safety') ?? 0.75);
+    const ltvSafetyFactor = Number.isFinite(safetyParam) ? safetyParam : 0.75;
+    const cards = loadAllCardsFromDir(CARDS_DIR);
+    if (cards.length === 0) {
+      sendJson(res, 404, { error: 'Run `pnpm scan` first to populate out/cards/' });
+      return;
+    }
+    const report = buildMatryoshkaChains(cards, { ltvSafetyFactor, maxPerBucket: 30 });
+    const logoMap = getTokenLogoMap();
+    const cardMintMap = new Map(cards.map((c) => [c.cardId, c.asset.mint]));
+    const attachLogos = (arr: typeof report.safeChains) => {
+      for (const ch of arr) {
+        const m1 = cardMintMap.get(ch.leg1.cardId);
+        const m2 = cardMintMap.get(ch.leg2.cardId);
+        (ch.leg1 as unknown as Record<string, unknown>).imageUrl = m1 ? logoMap.get(m1) ?? null : null;
+        (ch.leg2 as unknown as Record<string, unknown>).imageUrl = m2 ? logoMap.get(m2) ?? null : null;
+      }
+    };
+    attachLogos(report.safeChains);
+    attachLogos(report.lowFxSafeChains);
+    attachLogos(report.watchChains);
+    attachLogos(report.trapChains);
+    sendJson(res, 200, report);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/cards/')) {
+    const cardId = decodeURIComponent(pathname.slice('/api/cards/'.length));
+    const cardPath = safeCardPath(cardId);
+    if (!cardPath) {
+      sendJson(res, 404, { error: `Card not found: ${cardId}` });
+      return;
+    }
+    const card = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;
+    if (!card.asset.imageUrl) {
+      const logoMap = getTokenLogoMap();
+      let img = logoMap.get(card.asset.mint) ?? null;
+      if (!img) {
+        const lbPath = join(OUT_DIR, 'leaderboard.json');
+        if (existsSync(lbPath)) {
+          const lb = JSON.parse(readFileSync(lbPath, 'utf8'));
+          const symMap = new Map<string, string>();
+          for (const r of lb.leaderboard ?? []) {
+            const direct = logoMap.get(r.mint);
+            if (direct && r.symbol) symMap.set(String(r.symbol).toUpperCase(), direct);
+          }
+          const sym = card.asset.symbol;
+          const pt = sym.match(/^PT-([^-]+)/i);
+          if (pt) img = symMap.get(pt[1].toUpperCase()) ?? null;
+          else if (/^sr/i.test(sym)) img = symMap.get(sym.slice(2).toUpperCase()) ?? null;
+          else if (/^aSOL$/i.test(sym)) img = symMap.get('SOL') ?? null;
+        }
+      }
+      card.asset.imageUrl = img;
+    }
+    sendJson(res, 200, card);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname.startsWith('/api/cards/') && pathname.endsWith('/deep')) {
+    const cardId = decodeURIComponent(
+      pathname.slice('/api/cards/'.length, -'/deep'.length),
+    );
+    const cardPath = safeCardPath(cardId);
+    if (!cardPath) {
+      sendJson(res, 404, { error: `Card not found: ${cardId}` });
+      return;
+    }
+    const apiKey = process.env.COINGECKO_API_KEY;
+    if (!apiKey) {
+      sendJson(res, 400, {
+        error: 'COINGECKO_API_KEY is not set in server environment. Add it to .env to run live deep probes.',
+      });
+      return;
+    }
+
+    try {
+      const existing = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;
+      const runId = `deep_${existing.asset.symbol}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const recorder = new ReceiptRecorder({ persistDir: join(RECEIPTS_DIR, runId) });
+      const cg = new CoinGeckoClient(
+        apiKey,
+        process.env.COINGECKO_BASE_URL ?? 'https://pro-api.coingecko.com/api/v3',
+        recorder,
+      );
+      const kamino = new KaminoClient(
+        process.env.KAMINO_API_BASE_URL ?? 'https://api.kamino.finance',
+        recorder,
+      );
+      const jupiter = new JupiterClient(
+        process.env.JUPITER_API_BASE_URL ?? 'https://lite-api.jup.ag',
+        recorder,
+        process.env.JUPITER_API_KEY,
+      );
+      const rpc = new SolanaRpcClient(
+        process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com',
+        recorder,
+      );
+
+      const report = await runKaminoScan({
+        cg,
+        kamino,
+        jupiter,
+        rpc,
+        recorder,
+        thresholds: loadThresholds(),
+        options: {
+          minCollateralUsd: 0,
+          requestedSizeUsd: Number(url.searchParams.get('size') ?? 100_000),
+          mintFilter: existing.asset.mint,
+          marketFilter: existing.asset.kaminoMarket,
+          deep: true,
+          includeJupiter: true,
+          includeOhlcv: true,
+          persistOutDir: OUT_DIR,
+        },
+      });
+
+      const updated = report.cards[0];
+      if (!updated) {
+        sendJson(res, 404, { error: 'Reserve not found during live refresh' });
+        return;
+      }
+      sendJson(res, 200, updated);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Deep refresh failed',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/receipts/')) {
+    const receiptId = decodeURIComponent(pathname.slice('/api/receipts/'.length));
+    const file = findReceiptFile(receiptId);
+    if (file) {
+      sendJson(res, 200, JSON.parse(readFileSync(file, 'utf8')));
+      return;
+    }
+    // Fallback when deployed without local receipts/ archive: return verified metadata from card
+    if (existsSync(CARDS_DIR)) {
+      for (const f of readdirSync(CARDS_DIR)) {
+        if (!f.endsWith('.json')) continue;
+        try {
+          const c = JSON.parse(readFileSync(join(CARDS_DIR, f), 'utf8')) as FeasibilityCard;
+          const match = c.receipts?.find((r) => r.id === receiptId);
+          if (match) {
+            sendJson(res, 200, {
+              ...match,
+              note: 'Sanitized provenance receipt metadata (full raw archive stored in local scan run).',
+            });
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    sendJson(res, 404, { error: `Receipt not found: ${receiptId}` });
+    return;
+  }
+
+  sendJson(res, 404, { error: 'Not found' });
+}
+
+const server = createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+  });
+});
+
+server.listen(PORT, HOST, () => {
+  const authNote =
+    process.env.UI_AUTH_USER && process.env.UI_AUTH_PASS ? ' [Basic Auth ENABLED]' : ' [no auth]';
+  console.log(`rebonka UI running at http://${HOST}:${PORT}${authNote}`);
+});

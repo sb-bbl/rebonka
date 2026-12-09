@@ -1,0 +1,27 @@
+{
+  "name": "rebonka",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Exit-first feasibility agent for Solana long-tail / RWA assets on Kamino, powered by CoinGecko Pro Onchain API.",
+  "scripts": {
+    "probe": "tsx src/scripts/day1-probe.ts",
+    "scan": "tsx src/cli/scan.ts",
+    "card": "tsx src/cli/scan.ts --deep",
+    "replay": "tsx src/cli/replay.ts",
+    "ui": "tsx src/server/ui-server.ts",
+    "start": "node dist/server/ui-server.js",
+    "test": "tsx --test src/**/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

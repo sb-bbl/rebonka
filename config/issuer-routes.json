@@ -1,0 +1,32 @@
+{
+  "AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj": {
+    "symbol": "syrupUSDC",
+    "issuer": "Maple Finance",
+    "solanaMintRedeemVerified": false,
+    "redemptionClock": "Typically <24h, queue up to 30 days (Ethereum)",
+    "redemptionChains": ["ethereum"],
+    "kycRequiredForDirectRedeem": true,
+    "notes": "Permissionless swap via Solana Orca Whirlpool; direct Maple redemption queue documented on Ethereum.",
+    "whatWouldResolve": "Verify native Solana redemption contract/endpoint or official Maple Solana redemption docs."
+  },
+  "GArhnnDj3GYhmQeApKVXaRv4TQFwhPcs3SNF6FXsTeXq": {
+    "symbol": "nOPAL",
+    "issuer": "Nest Credit (Plume)",
+    "solanaMintRedeemVerified": false,
+    "redemptionClock": "Typically 1-4 days via Nest redemption (documented on Arc/Plume, off-Solana)",
+    "redemptionChains": ["plume", "ethereum"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "Underlying BlackOpal LiquidStone II (Brazilian receivables, ~45d avg maturity). Solana DEX pool holds ~$11K vs $15M Kamino collateral; liquidators cannot exit profitably via Solana DEX.",
+    "whatWouldResolve": "Confirm Solana bridge/mint provenance and whether Kamino liquidators redeem via Nest off-Solana."
+  },
+  "5Y8NV33Vv7WbnLfq3zBcKSdYPrk7g2KoiQoe7M2tcxp5": {
+    "symbol": "ONyc",
+    "issuer": "OnRe",
+    "solanaMintRedeemVerified": false,
+    "redemptionClock": "Reinsurance cycle / issuer redemption window (unverified on-chain)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": true,
+    "notes": "Tokenized reinsurance collateral on OnRe Kamino market.",
+    "whatWouldResolve": "Verify OnRe primary redemption terms, queue SLA, and KYC scope."
+  }
+}

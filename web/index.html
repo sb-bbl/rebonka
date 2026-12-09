@@ -1,0 +1,2234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>rebonka · Kamino Exit Feasibility</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <style>
+    /* ==================== BACKYARD FINANCE — DARK BOTANICAL THEME ==================== */
+    :root {
+      --bg: #0c0e0d;
+      --bg-elev: #131614;
+      --card: #151916;
+      --card-tint: #191e1a;
+      --card-hover: #1b201c;
+      --border: rgba(226, 236, 228, 0.085);
+      --border-strong: rgba(226, 236, 228, 0.16);
+      --text: #eef1ec;
+      --muted: #8a948c;
+      --dim: #5d665f;
+      --sage: #67b377;
+      --sage-deep: #24402b;
+      --sage-bg: rgba(103, 179, 119, 0.12);
+      --red: #d46a6a;
+      --red-bg: rgba(212, 106, 106, 0.12);
+      --amber: #d4a85a;
+      --amber-bg: rgba(212, 168, 90, 0.12);
+      --purple: #b09ee8;
+      --purple-bg: rgba(176, 158, 232, 0.12);
+      --serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scrollbar-gutter: stable; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 520px at 50% -120px, rgba(103, 179, 119, 0.065), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font: 13.5px/1.5 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font: inherit; }
+    a { color: var(--sage); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .serif { font-family: var(--serif); }
+    .muted { color: var(--muted); }
+    .dim { color: var(--dim); }
+    .c-green { color: var(--sage); }
+    .c-red { color: var(--red); }
+    .c-amber { color: var(--amber); }
+    .c-purple { color: var(--purple); }
+
+    /* ==================== TOOLTIP ==================== */
+    .info-i {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--dim); margin-left: 4px; cursor: help;
+    }
+    .info-i:hover { color: var(--text); }
+    [data-tip] { cursor: help; }
+    .tip-bubble {
+      position: fixed; z-index: 9999; max-width: 300px;
+      padding: 10px 12px; border-radius: 10px;
+      background: #171c18; border: 1px solid var(--border-strong);
+      color: var(--text); font-size: 12px; line-height: 1.48;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+      pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.1s ease;
+    }
+    .tip-bubble.show { opacity: 1; visibility: visible; }
+
+    /* ==================== BACKYARD FLOATING TOPBAR ==================== */
+    header {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 28px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      header { grid-template-columns: 1fr; justify-items: start; }
+    }
+
+    .brand-pill {
+      justify-self: start;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 13px 6px 8px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 13px; font-weight: 500; color: var(--text);
+    }
+    .brand-dot {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--sage-deep); border: 1px solid rgba(103, 179, 119, 0.4);
+      color: var(--sage);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--serif); font-weight: 600; font-size: 13px;
+    }
+
+    .top-nav {
+      display: inline-flex; align-items: center; gap: 26px;
+    }
+    .top-nav button {
+      background: transparent; border: 0; padding: 6px 2px;
+      color: var(--muted); font-size: 13.5px; font-weight: 500;
+      cursor: pointer; transition: color 0.15s;
+    }
+    .top-nav button:hover { color: var(--text); }
+    .top-nav button.active { color: var(--sage); font-weight: 600; }
+
+    .header-right {
+      justify-self: end;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .hdr-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .hdr-pill strong { color: var(--text); font-weight: 600; }
+    .hdr-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+
+    /* ==================== MAIN CONTAINER ==================== */
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 8px 28px 64px;
+    }
+
+    /* ==================== FEATURED 4-CARD CAROUSEL (BACKYARD SIGNATURE) ==================== */
+    .featured-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 1120px) { .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 620px) { .featured-grid { grid-template-columns: 1fr; } }
+
+    .feat-card {
+      display: grid;
+      grid-template-columns: 1fr 1.08fr;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 176px;
+      cursor: pointer;
+      transition: border-color 0.16s, transform 0.16s;
+    }
+    .feat-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .feat-left {
+      position: relative;
+      padding: 14px 15px;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.014) 0px,
+          rgba(255, 255, 255, 0.014) 1px,
+          transparent 1px,
+          transparent 7px
+        ),
+        linear-gradient(160deg, #1b211c 0%, #141815 100%);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .feat-left::after {
+      content: "";
+      position: absolute; right: -22px; bottom: -26px;
+      width: 96px; height: 96px; border-radius: 50%;
+      border: 1px solid rgba(103, 179, 119, 0.12);
+      pointer-events: none;
+    }
+    .proto-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      background: rgba(12, 14, 13, 0.65); border: 1px solid var(--border);
+      font-size: 11px; color: var(--muted); width: max-content; max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .proto-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .feat-title {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin: 12px 0 6px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .feat-status { font-size: 11px; font-family: var(--mono); }
+
+    .feat-right {
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .feat-stat-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
+    .feat-apy {
+      font-family: var(--mono); font-size: 22px; font-weight: 500;
+      letter-spacing: -0.03em; line-height: 1.15; margin-top: 2px;
+    }
+    .feat-tvl {
+      font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 2px;
+    }
+    .feat-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--card-tint);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .feat-btn:hover { background: var(--card-hover); border-color: var(--border-strong); }
+
+    /* ==================== MAIN TABLE CARD (BACKYARD STYLE — ALL MARKETS + FILTERS) ==================== */
+    .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: visible;
+    }
+
+    .table-top {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .active-chips {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--card-tint); border: 1px solid var(--border);
+      font-size: 12px; color: var(--text);
+    }
+    .chip button {
+      background: transparent; border: 0; color: var(--muted);
+      padding: 0; cursor: pointer; font-size: 13px; line-height: 1;
+    }
+    .chip button:hover { color: var(--text); }
+
+    .filter-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .search-wrap {
+      display: flex; align-items: center; gap: 8px;
+      flex: 1; min-width: 220px;
+    }
+    .search-wrap svg { color: var(--dim); flex-shrink: 0; }
+    .search-wrap input {
+      width: 100%; background: transparent; border: 0; color: var(--text);
+      font-size: 13.5px; padding: 4px 0;
+    }
+    .search-wrap input::placeholder { color: var(--dim); }
+    .search-wrap input:focus { outline: none; }
+
+    .filter-right {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+
+    /* Backyard-style Dropdown Multi-Select Filters */
+    .dd-wrap { position: relative; }
+    .dd-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: transparent; border: 1px solid transparent;
+      padding: 5px 9px; border-radius: 8px;
+      color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .dd-btn:hover, .dd-btn.open { color: var(--text); background: var(--card-tint); border-color: var(--border); }
+    .dd-count {
+      font-family: var(--mono); font-size: 11px;
+      padding: 1px 6px; border-radius: 999px;
+      background: var(--sage-bg); color: var(--sage);
+    }
+    .dd-menu {
+      position: absolute; top: calc(100% + 6px); right: 0; min-width: 215px;
+      background: #171b18; border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 8px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65); z-index: 50;
+    }
+    .dd-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 9px; border-radius: 7px; cursor: pointer;
+      font-size: 12.5px; color: var(--text); user-select: none;
+    }
+    .dd-item:hover { background: var(--card-hover); }
+    .dd-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+    .dd-item input[type="checkbox"] { accent-color: var(--sage); width: 14px; height: 14px; cursor: pointer; }
+    .dd-footer {
+      margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; font-size: 11.5px;
+    }
+    .dd-footer button {
+      background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px;
+    }
+    .dd-footer button:hover { color: var(--text); }
+
+    /* Backyard green toggle switch */
+    .switch-wrap {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12.5px; color: var(--muted); cursor: pointer; user-select: none;
+    }
+    .switch {
+      width: 34px; height: 19px; border-radius: 999px;
+      background: #252b26; border: 1px solid var(--border);
+      position: relative; transition: background 0.16s;
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 13px; height: 13px; border-radius: 50%;
+      background: var(--muted); transition: transform 0.16s, background 0.16s;
+    }
+    .switch-wrap input { display: none; }
+    .switch-wrap input:checked + .switch { background: var(--sage-deep); border-color: rgba(103, 179, 119, 0.5); }
+    .switch-wrap input:checked + .switch::after { transform: translateX(15px); background: var(--sage); }
+
+    /* Table rows */
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      padding: 11px 20px;
+      font-size: 11.5px; font-weight: 500; color: var(--dim);
+      text-align: left; border-bottom: 1px solid var(--border);
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    th:hover { color: var(--muted); }
+    th.right, td.right { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    td {
+      padding: 13px 20px;
+      border-bottom: 1px solid rgba(226, 236, 228, 0.055);
+      vertical-align: middle;
+    }
+    tbody tr { cursor: pointer; transition: background 0.12s; }
+    tbody tr:hover { background: var(--card-hover); }
+    tbody tr.active-row { background: rgba(103, 179, 119, 0.06); }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .vault-cell { display: flex; align-items: center; gap: 12px; }
+    .token-avatar-wrap {
+      position: relative; display: inline-flex; flex-shrink: 0;
+    }
+    .token-avatar {
+      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+    .token-avatar img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .token-avatar.sm { width: 20px; height: 20px; font-size: 8.5px; }
+    .token-avatar.lg { width: 38px; height: 38px; font-size: 12px; }
+    .token-sub-badge {
+      position: absolute; right: -3px; bottom: -2px;
+      font-family: var(--mono); font-size: 8px; font-weight: 700; line-height: 1;
+      padding: 2px 3px; border-radius: 4px;
+      background: #141915; border: 1px solid var(--border-strong); color: var(--sage);
+    }
+    .vault-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+    .vault-sub { font-size: 11.5px; color: var(--muted); }
+
+    .status-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 500; font-family: var(--mono); white-space: nowrap;
+    }
+    .status-tag i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .st-HUMAN_REVIEW, .st-PASS, .st-SAFE { color: var(--sage); background: var(--sage-bg); }
+    .st-BLOCKED { color: var(--red); background: var(--red-bg); }
+    .st-WATCH, .st-UNKNOWN { color: var(--purple); background: var(--purple-bg); }
+    .st-WARN { color: var(--amber); background: var(--amber-bg); }
+
+    .row-action {
+      padding: 6px 13px; border-radius: 8px;
+      background: var(--card-tint); border: 1px solid var(--border);
+      color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer;
+      white-space: nowrap; transition: background 0.14s, border-color 0.14s;
+    }
+    .row-action:hover { background: var(--card-hover); border-color: var(--border-strong); }
+    .row-action.selected-btn {
+      background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.4); color: var(--sage);
+    }
+
+    /* ==================== SLIDE-OVER INSPECTOR DRAWER ==================== */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(3px);
+      opacity: 0; visibility: hidden; transition: opacity 0.2s;
+      z-index: 70;
+    }
+    .drawer-backdrop.open { opacity: 1; visibility: visible; }
+
+    .drawer {
+      position: fixed; top: 12px; right: 12px; bottom: 12px;
+      width: min(560px, calc(100vw - 24px));
+      background: #131714;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.65);
+      transform: translateX(calc(100% + 24px));
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 80;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--card-tint);
+    }
+    .drawer-title { font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.1; }
+    .drawer-close {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--muted); font-size: 16px; cursor: pointer;
+    }
+    .drawer-close:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .drawer-body { overflow-y: auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 16px; }
+    .drawer-body > * { flex-shrink: 0; }
+
+    .verdict-card {
+      padding: 14px 16px; border-radius: 12px;
+      background: var(--card-tint); border: 1px solid var(--border);
+    }
+    .verdict-card.vc-BLOCKED { border-color: rgba(212, 106, 106, 0.38); }
+    .verdict-card.vc-HUMAN_REVIEW { border-color: rgba(103, 179, 119, 0.38); }
+    .verdict-card.vc-WATCH { border-color: rgba(176, 158, 232, 0.38); }
+
+    .stat-row-3 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .mini-box {
+      padding: 11px 13px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border);
+    }
+    .mini-box .k { font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+    .mini-box .v { font-family: var(--mono); font-size: 17px; font-weight: 600; margin-top: 3px; }
+    .mini-box .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Calculator inside Drawer */
+    .calc-panel {
+      padding: 15px 16px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border);
+    }
+    .calc-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px; }
+    .ctrl-box {
+      padding: 10px 12px; border-radius: 9px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .ctrl-box input[type="number"] {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--mono); font-size: 13px;
+      padding: 5px 8px; border-radius: 6px; margin: 5px 0 6px;
+    }
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .preset-btn {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 3px 4px; border-radius: 5px; font-size: 10.5px; font-family: var(--mono); cursor: pointer;
+    }
+    .preset-btn.active { background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.45); color: var(--sage); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--sage); cursor: pointer; margin: 6px 0; }
+
+    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cm {
+      padding: 10px 12px; border-radius: 9px;
+      background: var(--card-tint); border: 1px solid var(--border);
+    }
+    .cm .k { font-size: 11px; color: var(--muted); }
+    .cm .v { font-family: var(--mono); font-size: 15.5px; font-weight: 600; margin-top: 2px; }
+    .cm .s { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+    .alert-note {
+      margin-top: 10px; padding: 9px 12px; border-radius: 8px; font-size: 12px;
+      border: 1px solid var(--border); background: var(--card-tint);
+    }
+    .alert-note.bad { border-color: rgba(212, 106, 106, 0.4); background: var(--red-bg); }
+    .alert-note.warn { border-color: rgba(212, 168, 90, 0.4); background: var(--amber-bg); }
+
+    /* Kamino-style Impact / Price Shock Simulator */
+    .shock-panel {
+      padding: 15px 16px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border);
+    }
+    .shock-row {
+      display: grid; grid-template-columns: 112px 1fr 68px; gap: 10px; align-items: center;
+      padding: 8px 0; border-bottom: 1px solid rgba(226, 236, 228, 0.055);
+    }
+    .shock-row:last-of-type { border-bottom: 0; }
+    .shock-slider-wrap { display: flex; flex-direction: column; gap: 3px; }
+    .shock-ticks {
+      display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9.5px; color: var(--dim);
+    }
+    .shock-val {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 600; text-align: right;
+    }
+    .shock-presets {
+      display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0 12px;
+    }
+    .shock-cards {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+    }
+    @media (max-width: 560px) { .shock-cards { grid-template-columns: 1fr; } }
+    .shock-card {
+      padding: 10px 11px; border-radius: 9px;
+      background: var(--card-tint); border: 1px solid var(--border);
+    }
+    .shock-card.liq-danger { border-color: rgba(212, 106, 106, 0.55); background: var(--red-bg); }
+    .shock-card.liq-warn { border-color: rgba(212, 168, 90, 0.45); background: var(--amber-bg); }
+    .shock-card .k { font-size: 10.5px; color: var(--muted); }
+    .shock-card .v { font-family: var(--mono); font-size: 14.5px; font-weight: 700; margin-top: 3px; }
+    .shock-card .s { font-size: 10.5px; color: var(--dim); margin-top: 3px; line-height: 1.35; }
+    .health-bar {
+      height: 5px; border-radius: 99px; background: rgba(226, 236, 228, 0.08);
+      overflow: hidden; margin-top: 7px;
+    }
+    .health-bar > span { display: block; height: 100%; border-radius: 99px; transition: width 0.15s; }
+
+    .chain-shock-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 13px 18px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 14px; align-items: center;
+    }
+    @media (max-width: 900px) { .chain-shock-bar { grid-template-columns: 1fr; } }
+
+    /* Global Market Shock Panel inside Markets Table */
+    .mkt-shock-panel {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #121613;
+    }
+    .mkt-shock-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .mkt-shock-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+    }
+    @media (max-width: 960px) { .mkt-shock-grid { grid-template-columns: repeat(2, 1fr); } }
+    .mkt-shock-item {
+      padding: 9px 11px; border-radius: 9px;
+      background: var(--card); border: 1px solid var(--border);
+    }
+    .mkt-shock-summary {
+      margin-top: 11px; padding: 8px 12px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 12px; color: var(--muted);
+      display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+    }
+    .mkt-shock-summary strong { color: var(--text); }
+
+    .gate-list {
+      border-radius: 12px; border: 1px solid var(--border); overflow: hidden; background: var(--card);
+    }
+    .gate-item {
+      display: grid; grid-template-columns: 88px 1fr auto; gap: 10px; align-items: center;
+      padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px;
+    }
+    .gate-item:last-child { border-bottom: 0; }
+
+    .jup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .jup-box {
+      padding: 9px 10px; border-radius: 9px;
+      background: var(--card); border: 1px solid var(--border); text-align: center;
+    }
+    .jup-box .k { font-size: 10.5px; color: var(--dim); font-family: var(--mono); }
+    .jup-box .v { font-family: var(--mono); font-size: 13.5px; font-weight: 600; margin-top: 2px; }
+    .jup-box .s { font-size: 10.5px; color: var(--muted); font-family: var(--mono); }
+
+    details.tech-box {
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border);
+    }
+    details.tech-box summary {
+      cursor: pointer; font-size: 12.5px; color: var(--muted); font-weight: 500;
+      display: flex; justify-content: space-between; align-items: center; user-select: none;
+    }
+    .kv-grid {
+      margin-top: 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 11.5px;
+    }
+    .kv-grid .k { color: var(--muted); }
+    .kv-grid .v { font-family: var(--mono); text-align: right; }
+    .receipt-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .receipt-chip {
+      font-family: var(--mono); font-size: 10.5px; padding: 4px 8px; border-radius: 6px;
+      background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .receipt-chip:hover { color: var(--sage); border-color: rgba(103, 179, 119, 0.45); }
+
+    /* ==================== MATRYOSHKA & REPLAY SECTIONS ==================== */
+    .section-title {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 14px; margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .section-title h2 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin: 0; line-height: 1.15; }
+    .section-title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+    .chains-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 18px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .chain-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; margin-bottom: 12px;
+    }
+    .chain-card.cc-SAFE { border-left: 3px solid var(--sage); }
+    .chain-card.cc-WATCH { border-left: 3px solid var(--purple); }
+    .chain-card.cc-BLOCKED { border-left: 3px solid var(--red); }
+
+    .chain-steps {
+      display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; gap: 8px; align-items: center;
+      margin: 12px 0;
+    }
+    @media (max-width: 820px) { .chain-steps { grid-template-columns: 1fr; } .step-arr { transform: rotate(90deg); } }
+    .step-card {
+      padding: 10px 12px; border-radius: 10px; background: var(--card-tint); border: 1px solid var(--border);
+    }
+    .step-card .lbl { font-size: 10px; text-transform: uppercase; color: var(--dim); letter-spacing: 0.05em; }
+    .step-card .val { font-family: var(--mono); font-size: 13.5px; font-weight: 600; margin-top: 2px; }
+    .step-card .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .step-arr { text-align: center; color: var(--dim); font-family: var(--mono); }
+
+    .chain-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 820px) { .chain-metrics { grid-template-columns: repeat(2, 1fr); } }
+
+    .replay-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 820px) { .replay-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .chart-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; margin-bottom: 16px;
+    }
+    .chart-hover {
+      margin-top: 10px; padding: 9px 12px; border-radius: 8px;
+      background: var(--card-tint); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 12px; color: var(--muted);
+      display: flex; gap: 18px; flex-wrap: wrap;
+    }
+    .chart-hover strong { color: var(--text); }
+
+    /* Receipt Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: none; align-items: center; justify-content: center; z-index: 120; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #141815; border: 1px solid var(--border-strong); border-radius: 14px;
+      max-width: 820px; width: 100%; max-height: 84vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 13px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal pre {
+      margin: 0; padding: 16px; overflow: auto;
+      background: var(--bg); color: var(--text); font: 11.5px/1.55 var(--mono);
+      white-space: pre-wrap; word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="tip-bubble" id="tipBubble"></div>
+
+  <!-- FLOATING BACKYARD-STYLE HEADER -->
+  <header>
+    <div class="brand-pill">
+      <span class="brand-dot">r</span>
+      <span>rebonka.finance</span>
+    </div>
+
+    <nav class="top-nav" role="tablist">
+      <button type="button" class="active" data-section="markets">Markets</button>
+      <button type="button" data-section="chains" hidden>Matryoshka</button>
+      <button type="button" data-section="replay">90d Replay</button>
+    </nav>
+
+    <div class="header-right">
+      <div class="hdr-pill" data-tip="Live SOL & BTC prices from CoinGecko Pro API">
+        <span>SOL</span><strong id="hdrSol">—</strong>
+        <span class="dim">·</span>
+        <span>BTC</span><strong id="hdrBtc">—</strong>
+      </div>
+      <a class="hdr-pill" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener"
+         data-tip="Solana pools, OHLCV candles, recent trades, token info, and holders are powered by CoinGecko Pro Onchain API.">
+        <span class="dot"></span>
+        <span>Powered by CoinGecko API</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ==================== SECTION 1: MARKETS (ALL 77 IMMEDIATELY + CATEGORY FILTERS) ==================== -->
+    <section id="section-markets">
+      <!-- 4 BACKYARD-STYLE SPLIT SHOWCASE CARDS -->
+      <div class="featured-grid" id="featuredCards"></div>
+
+      <!-- FULL-WIDTH TABLE CARD (NO TABS — ALL MARKETS SHOWN BY DEFAULT) -->
+      <div class="table-card">
+        <div class="table-top">
+          <div class="active-chips" id="activeChips"></div>
+
+          <div class="filter-bar">
+            <div class="search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="searchInput" type="text" placeholder="Search for asset or Kamino market…" />
+            </div>
+
+            <div class="filter-right">
+              <!-- VERDICT MULTI-SELECT DROPDOWN -->
+              <div class="dd-wrap">
+                <button type="button" class="dd-btn" id="btnStatusDd">
+                  Status <span class="dd-count" id="statusDdCount">All</span> ▾
+                </button>
+                <div class="dd-menu" id="menuStatusDd" hidden>
+                  <div class="dd-item"><label><input type="checkbox" data-fstatus="HUMAN_REVIEW" checked /> Ready</label><span class="mono dim" id="cntReady">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fstatus="WATCH" checked /> Watch</label><span class="mono dim" id="cntWatch">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fstatus="BLOCKED" checked /> Blocked</label><span class="mono dim" id="cntBlocked">0</span></div>
+                  <div class="dd-footer">
+                    <button type="button" onclick="setAllStatuses(true)">Select all</button>
+                    <button type="button" onclick="setAllStatuses(false)">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- CATEGORY MULTI-SELECT DROPDOWN -->
+              <div class="dd-wrap">
+                <button type="button" class="dd-btn" id="btnCatDd">
+                  Categories <span class="dd-count" id="catDdCount">All</span> ▾
+                </button>
+                <div class="dd-menu" id="menuCatDd" hidden>
+                  <div class="dd-item"><label><input type="checkbox" data-fcat="RWA_STABLE" checked /> RWA &amp; Stable</label><span class="mono dim" id="cntRwa">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fcat="SOL_LST" checked /> SOL &amp; LST</label><span class="mono dim" id="cntSol">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fcat="BTC" checked /> BTC</label><span class="mono dim" id="cntBtc">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fcat="OTHER" checked /> JLP &amp; Other</label><span class="mono dim" id="cntOther">0</span></div>
+                  <div class="dd-footer">
+                    <button type="button" onclick="setAllCats(true)">Select all</button>
+                    <button type="button" onclick="setAllCats(false)">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TOKEN STANDARD DROPDOWN -->
+              <div class="dd-wrap">
+                <button type="button" class="dd-btn" id="btnStdDd">
+                  Token Type <span class="dd-count" id="stdDdCount">All</span> ▾
+                </button>
+                <div class="dd-menu" id="menuStdDd" hidden>
+                  <div class="dd-item"><label><input type="checkbox" data-fstd="spl-token" checked /> Standard SPL</label><span class="mono dim" id="cntSpl">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fstd="token-2022" checked /> Token-2022</label><span class="mono dim" id="cntT22">0</span></div>
+                </div>
+              </div>
+
+              <!-- BACKYARD GREEN TOGGLE: HIDE STALE -->
+              <label class="switch-wrap" data-tip="Hide markets whose Solana DEX pool has <$1,000 24h volume or no trade in the last 12 hours.">
+                <span>Hide stale</span>
+                <input type="checkbox" id="toggleHideStale" />
+                <span class="switch"></span>
+              </label>
+
+              <!-- GLOBAL MARKET SHOCK SIMULATOR TOGGLE -->
+              <label class="switch-wrap" data-tip="Simulate price drops across SOL, BTC, RWA/Stables, and Alts to see which of the 77 Kamino markets would hit liquidation.">
+                <span>Market shock</span>
+                <input type="checkbox" id="toggleMktShock" />
+                <span class="switch"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- GLOBAL MULTI-ASSET SHOCK SIMULATOR (ALL 77 MARKETS) -->
+        <div class="mkt-shock-panel" id="mktShockPanel" hidden>
+          <div class="mkt-shock-top">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">Global Market Shock Simulator · All 77 Kamino Markets</strong>
+              <span class="muted" style="font-size:11.5px;">Assumes borrower at</span>
+              <select id="mktShockLtvMult" style="background:var(--card);border:1px solid var(--border);color:var(--text);padding:3px 8px;border-radius:6px;font-size:11.5px;font-family:var(--mono);" onchange="renderTable()">
+                <option value="0.7">70% of Max LTV</option>
+                <option value="0.85" selected>85% of Max LTV (Typical)</option>
+                <option value="0.95">95% of Max LTV (Max Loop)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="row-action" onclick="applyMktShockPreset(-20, -10, 0, -25)">SOL −20%</button>
+              <button type="button" class="row-action" onclick="applyMktShockPreset(-35, -25, -2, -40)">Crypto Crash −35%</button>
+              <button type="button" class="row-action" onclick="applyMktShockPreset(0, 0, -12, 0)">RWA Depeg −12%</button>
+              <button type="button" class="row-action" onclick="applyMktShockPreset(0, 0, 0, 0)">Reset 0%</button>
+            </div>
+          </div>
+
+          <div class="mkt-shock-grid">
+            <div class="mkt-shock-item">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                <span>SOL &amp; LSTs</span><strong class="mono" id="msSolLbl">0%</strong>
+              </div>
+              <input type="range" id="msSol" min="-60" max="60" step="1" value="0" oninput="onMktShockChange()" />
+            </div>
+            <div class="mkt-shock-item">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                <span>BTC (cbBTC / WBTC)</span><strong class="mono" id="msBtcLbl">0%</strong>
+              </div>
+              <input type="range" id="msBtc" min="-60" max="60" step="1" value="0" oninput="onMktShockChange()" />
+            </div>
+            <div class="mkt-shock-item">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                <span data-tip="Yield-bearing RWAs & credit vaults (nOPAL, syrupUSDC, ONyc, PST, AUTO, reUSD). Fiat stables (USDC, PYUSD, USDT) stay pegged at 0%.">RWA &amp; Credit</span><strong class="mono" id="msRwaLbl">0%</strong>
+              </div>
+              <input type="range" id="msRwa" min="-40" max="40" step="1" value="0" oninput="onMktShockChange()" />
+            </div>
+            <div class="mkt-shock-item">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+                <span data-tip="JLP, ETH, HYPE, BONK, JTO, and tokenized equities (MSTRx, NVDAx, TSLAx, etc.).">JLP, Equities &amp; Alts</span><strong class="mono" id="msOtherLbl">0%</strong>
+              </div>
+              <input type="range" id="msOther" min="-60" max="60" step="1" value="0" oninput="onMktShockChange()" />
+            </div>
+          </div>
+
+          <div class="mkt-shock-summary" id="mktShockSummary">Move any slider or click a crash preset above to stress-test all 77 Kamino markets at once.</div>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="symbol">Market / Asset</th>
+                <th data-sort="routing">Verdict <span class="info-i" data-tip="Deterministic verdict across Access (RPC/Token-2022), Entry (borrow & live price), and Exit (DEX depth & slippage).">ⓘ</span></th>
+                <th class="right" data-sort="kaminoCollateralUsd">Collateral <span class="info-i" data-tip="USD value of this collateral token supplied to Kamino (depositTvl). Excludes borrow-side stablecoin/SOL supply that Kamino UI includes in total 'Market size'.">ⓘ</span></th>
+                <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Summed Solana DEX pool liquidity from CoinGecko Onchain API.">ⓘ</span></th>
+                <th class="right" data-sort="exitCoveragePct">Exit Liquidity % <span class="info-i" data-tip="Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></th>
+                <th class="right" data-sort="assetYieldApyPct">Yield APY <span class="info-i" data-tip="Live intrinsic/supply yield APY of the collateral asset from Kamino.">ⓘ</span></th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="marketTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECTION 2: MATRYOSHKA CHAINS ==================== -->
+    <section id="section-chains" hidden>
+      <div class="section-title">
+        <div>
+          <h2>Matryoshka Chains</h2>
+          <p>Best 2-step cross-market strategies across all 52 Kamino markets — ranked by Net APY and bounded by the weakest Solana exit pool.</p>
+        </div>
+        <span class="mono muted" style="font-size:12px;" id="chainsSummary">—</span>
+      </div>
+
+      <div class="chains-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="muted" style="font-size:12.5px;">Deposit ($):</span>
+          <input id="chainDepInput" type="number" value="100000" min="1000" step="10000"
+                 style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--mono);padding:5px 9px;border-radius:8px;"
+                 oninput="setChainDeposit(this.value)" />
+          <button type="button" class="row-action" onclick="setChainDeposit(10000)">$10K</button>
+          <button type="button" class="row-action selected-btn" onclick="setChainDeposit(100000)">$100K</button>
+          <button type="button" class="row-action" onclick="setChainDeposit(500000)">$500K</button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div class="dd-wrap">
+            <button type="button" class="dd-btn" id="btnChainFilterDd">
+              Chain Status <span class="dd-count" id="chainFilterLabel">Safe</span> ▾
+            </button>
+            <div class="dd-menu" id="menuChainFilterDd" hidden>
+              <div class="dd-item"><label><input type="checkbox" data-cshow="safe" checked /> Safe Chains</label></div>
+              <div class="dd-item"><label><input type="checkbox" data-cshow="watch" /> Watch Chains</label></div>
+              <div class="dd-item"><label><input type="checkbox" data-cshow="traps" /> Blocked Traps</label></div>
+            </div>
+          </div>
+
+          <label class="switch-wrap" data-tip="Show only same-peg chains (e.g. USD → USD) with minimal cross-asset currency liquidation risk.">
+            <span>Same-peg (Low FX) only</span>
+            <input type="checkbox" id="toggleLowFx" />
+            <span class="switch"></span>
+          </label>
+
+          <select id="chainSafetySelect" style="background:var(--card-tint);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12.5px;" onchange="setChainSafety(Number(this.value))">
+            <option value="0.6">Conservative (60% LTV)</option>
+            <option value="0.75" selected>Balanced (75% LTV)</option>
+            <option value="0.88">Aggressive (88% LTV)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- MULTI-ASSET MARKET SHOCK SIMULATOR FOR CHAINS -->
+      <div class="chain-shock-bar">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+            <span data-tip="Simulate a price drop/rally on Leg 1 collateral across all chains below.">Leg 1 Price Shock</span>
+            <strong class="mono" id="csLeg1Val" style="color:var(--text)">0%</strong>
+          </div>
+          <input type="range" id="csLeg1" min="-60" max="60" step="1" value="0" oninput="setChainShock()" />
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+            <span data-tip="Simulate a price move on the borrowed asset (e.g., SOL or USDC depeg).">Borrowed Asset Shock</span>
+            <strong class="mono" id="csBorrowVal" style="color:var(--text)">0%</strong>
+          </div>
+          <input type="range" id="csBorrow" min="-40" max="40" step="1" value="0" oninput="setChainShock()" />
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
+            <span data-tip="Simulate a price drop/rally on Leg 2 deposited collateral.">Leg 2 Price Shock</span>
+            <strong class="mono" id="csLeg2Val" style="color:var(--text)">0%</strong>
+          </div>
+          <input type="range" id="csLeg2" min="-60" max="60" step="1" value="0" oninput="setChainShock()" />
+        </div>
+        <button type="button" class="row-action" onclick="resetChainShocks()">Reset 0%</button>
+      </div>
+
+      <div id="chainsList"></div>
+    </section>
+
+    <!-- ==================== SECTION 3: MULTI-ASSET 90-DAY REPLAY ==================== -->
+    <section id="section-replay" hidden>
+      <div class="section-title">
+        <div>
+          <h2 id="replayTitle">ONyc · 90-Day Historical Replay</h2>
+          <p id="replaySubtitle">Proof that rebonka would have blocked entries during 47% of the quarter despite positive carry.</p>
+        </div>
+        <span class="mono muted" style="font-size:12px;" id="replayWindow">—</span>
+      </div>
+
+      <!-- MULTI-ASSET REPLAY SELECTOR -->
+      <div class="chains-bar" style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;" id="replayQuickPills"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="muted" style="font-size:12px;">Any Kamino Market:</span>
+          <select id="replayAssetSelect" style="background:var(--card-tint);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12.5px;max-width:290px;" onchange="loadReplayByCardId(this.value)"></select>
+        </div>
+      </div>
+
+      <div class="replay-grid" id="replayKpis"></div>
+
+      <div class="chart-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:13.5px;" id="replayChartTitle">Free USDC Available to Borrow · OnRe Market <span class="info-i" data-tip="Red shaded bands show days where free borrow liquidity dropped below $100K. Amber dots mark days with CoinGecko pool OHLCV wicks ≤ −2%.">ⓘ</span></strong>
+          <span class="mono dim" style="font-size:11.5px;">Red band &lt; $100K blocked · Amber dot = CG wick ≤ −2%</span>
+        </div>
+        <div id="replayChart"></div>
+        <div class="chart-hover" id="replayHover">Hover over any day to inspect exact free borrow liquidity, utilization, borrow rate, and CoinGecko pool wick.</div>
+      </div>
+
+      <div class="table-card">
+        <div style="padding:14px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <strong>State-Flip Alert Timeline</strong>
+          <span class="mono muted" style="font-size:12px;" id="replayAlertsCount">—</span>
+        </div>
+        <div class="table-scroll" style="max-height:380px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Gate</th>
+                <th>Transition</th>
+                <th class="right" id="replayColBorrow">Free Borrow</th>
+                <th class="right">Util %</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="replayAlertsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SLIDE-OVER CARD & CALCULATOR DRAWER -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="drawerIcon"></div>
+        <div>
+          <div class="drawer-title" id="drawerTitle">—</div>
+          <div class="muted" style="font-size:12px;margin-top:2px;" id="drawerSub">—</div>
+        </div>
+      </div>
+      <button type="button" class="drawer-close" onclick="closeDrawer()" aria-label="Close">×</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- RAW JSON RECEIPT MODAL -->
+  <div class="modal-backdrop" id="receiptModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <strong class="mono" id="modalTitle" style="font-size:12px;">Receipt</strong>
+          <div class="muted mono" style="font-size:11px;margin-top:2px;" id="modalSub"></div>
+        </div>
+        <button type="button" class="row-action" onclick="closeModal()">Close</button>
+      </div>
+      <pre id="modalPre"></pre>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE ====================
+    let lbData = null;
+    let replayData = null;
+    let chainsData = null;
+    let currentCard = null;
+    let sortKey = 'exitCoveragePct';
+    let sortAsc = true;
+    let calcDepositUsd = 100_000;
+    let calcLeverage = 2.5;
+    let collatShockPct = 0;
+    let borrowShockPct = 0;
+    let chainDepositUsd = 100_000;
+    let chainSafety = 0.75;
+    let chainShockLeg1 = 0;
+    let chainShockBorrow = 0;
+    let chainShockLeg2 = 0;
+    const deepLoading = new Set();
+
+    const selectedStatuses = new Set(['HUMAN_REVIEW', 'WATCH', 'BLOCKED']);
+    const selectedCats = new Set(['RWA_STABLE', 'SOL_LST', 'BTC', 'OTHER']);
+    const selectedStds = new Set(['spl-token', 'token-2022']);
+    let hideStale = false;
+    let mktShockEnabled = false;
+    const mktShocks = { SOL_LST: 0, BTC: 0, RWA_STABLE: 0, OTHER: 0 };
+
+    const FEATURED_SYMBOLS = ['nOPAL', 'syrupUSDC', 'ONyc', 'PST'];
+
+    // ==================== TOOLTIP ====================
+    const tipEl = document.getElementById('tipBubble');
+    document.addEventListener('mouseover', (e) => {
+      const t = e.target.closest('[data-tip]');
+      if (!t) return;
+      tipEl.textContent = t.getAttribute('data-tip');
+      tipEl.classList.add('show');
+      moveTip(e);
+    });
+    document.addEventListener('mousemove', (e) => { if (tipEl.classList.contains('show')) moveTip(e); });
+    document.addEventListener('mouseout', (e) => { if (e.target.closest('[data-tip]')) tipEl.classList.remove('show'); });
+    function moveTip(e) {
+      const pad = 12, r = tipEl.getBoundingClientRect();
+      let x = e.clientX + pad, y = e.clientY + pad;
+      if (x + r.width > window.innerWidth - 8) x = e.clientX - r.width - pad;
+      if (y + r.height > window.innerHeight - 8) y = e.clientY - r.height - pad;
+      tipEl.style.left = Math.max(8, x) + 'px';
+      tipEl.style.top = Math.max(8, y) + 'px';
+    }
+
+    // ==================== DROPDOWNS ====================
+    function setupDropdown(btnId, menuId) {
+      const btn = document.getElementById(btnId);
+      const menu = document.getElementById(menuId);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = menu.hidden;
+        document.querySelectorAll('.dd-menu').forEach((m) => (m.hidden = true));
+        document.querySelectorAll('.dd-btn').forEach((b) => b.classList.remove('open'));
+        menu.hidden = !willOpen;
+        btn.classList.toggle('open', willOpen);
+      });
+    }
+    setupDropdown('btnStatusDd', 'menuStatusDd');
+    setupDropdown('btnCatDd', 'menuCatDd');
+    setupDropdown('btnStdDd', 'menuStdDd');
+    setupDropdown('btnChainFilterDd', 'menuChainFilterDd');
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dd-wrap')) {
+        document.querySelectorAll('.dd-menu').forEach((m) => (m.hidden = true));
+        document.querySelectorAll('.dd-btn').forEach((b) => b.classList.remove('open'));
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeModal(); closeDrawer(); }
+    });
+
+    // ==================== HELPERS ====================
+    function fmtUsd(v) {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      const s = v < 0 ? '−' : '', a = Math.abs(v);
+      if (a >= 1e9) return s + '$' + (a / 1e9).toFixed(2) + 'B';
+      if (a >= 1e6) return s + '$' + (a / 1e6).toFixed(2) + 'M';
+      if (a >= 1e3) return s + '$' + (a / 1e3).toFixed(1) + 'K';
+      return s + '$' + Math.round(a).toLocaleString();
+    }
+    function fmtExact(v) {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      return (v < 0 ? '−$' : '$') + Math.round(Math.abs(v)).toLocaleString();
+    }
+    function fmtSigned(v) {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      if (v === 0) return '$0';
+      return (v > 0 ? '+$' : '−$') + Math.round(Math.abs(v)).toLocaleString();
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function covCls(pct) {
+      if (pct === null || pct < 1) return 'c-red';
+      if (pct < 25) return 'c-amber';
+      return 'c-green';
+    }
+    const FIAT_STABLES = new Set(['USDC', 'USDT', 'PYUSD', 'USDG', 'USDS', 'CASH', 'USD1', 'EUROP', 'WYLDS']);
+
+    function shockBucket(symbol) {
+      const raw = (symbol || '').toUpperCase();
+      const s = raw.replace(/^PT-/, '').split('-')[0];
+      if (FIAT_STABLES.has(s)) return 'FIAT_STABLE';
+      if (s.includes('BTC')) return 'BTC';
+      if (s.endsWith('SOL') || s === 'INF') return 'SOL_LST';
+      if (
+        s.includes('ONYC') || s.includes('OPAL') || s.includes('SYRUP') ||
+        ['PST', 'AUTO', 'PRIME', 'FWDI', 'MF', 'REUSD', 'APYUSD', 'SUSDAI', 'USDE', 'EUSX', 'PAX GOLD'].some((k) => raw.includes(k))
+      ) return 'RWA_STABLE';
+      return 'OTHER';
+    }
+
+    function getSymbolShock(symbol) {
+      const b = shockBucket(symbol);
+      if (b === 'FIAT_STABLE') return 0;
+      return mktShocks[b] ?? 0;
+    }
+
+    function classifyCategory(row) {
+      const b = shockBucket(row.symbol);
+      if (b === 'FIAT_STABLE' || b === 'RWA_STABLE') return 'RWA_STABLE';
+      return b;
+    }
+    function avatarStyle(symbol) {
+      const palettes = [
+        ['rgba(103,179,119,0.16)', '#76c586'],
+        ['rgba(176,158,232,0.16)', '#b09ee8'],
+        ['rgba(212,168,90,0.16)', '#d4a85a'],
+        ['rgba(120,165,205,0.16)', '#87b8e2'],
+        ['rgba(212,106,106,0.16)', '#d47c7c'],
+      ];
+      let h = 0;
+      for (let i = 0; i < symbol.length; i++) h = (h * 31 + symbol.charCodeAt(i)) % palettes.length;
+      return palettes[h];
+    }
+    function tokenIconHtml(symbol, imageUrl, sizeCls = '') {
+      const [bg, fg] = avatarStyle(symbol);
+      const abbr = esc(symbol.slice(0, 3).toUpperCase());
+      const sub = /^PT-/i.test(symbol) ? 'PT' : /^sr/i.test(symbol) ? 'sr' : /^aSOL$/i.test(symbol) ? 'a' : '';
+      const badgeHtml = sub && sizeCls !== 'sm' ? `<span class="token-sub-badge">${sub}</span>` : '';
+      if (imageUrl) {
+        return `<span class="token-avatar-wrap"><span class="token-avatar ${sizeCls}" style="background:${bg};color:${fg}"><img src="${esc(imageUrl)}" alt="${esc(symbol)}" loading="lazy" onerror="this.remove();this.parentNode.textContent='${abbr}'" /></span>${badgeHtml}</span>`;
+      }
+      return `<span class="token-avatar-wrap"><span class="token-avatar ${sizeCls}" style="background:${bg};color:${fg}">${abbr}</span>${badgeHtml}</span>`;
+    }
+    function routeLabel(r) {
+      return r === 'BLOCKED' ? 'Blocked' : r === 'WATCH' ? 'Watch' : 'Ready';
+    }
+    function statusTag(status, label) {
+      const txt = label || (status === 'HUMAN_REVIEW' ? 'Ready' : status === 'PASS' ? 'Pass' : status === 'WARN' ? 'Caution' : status === 'BLOCKED' ? 'Blocked' : status === 'UNKNOWN' ? 'Unverified' : status);
+      return `<span class="status-tag st-${status}"><i></i>${esc(txt)}</span>`;
+    }
+    function shortRowWhy(r) {
+      if (r.routing === 'BLOCKED') {
+        if (r.summedPoolsReserveUsd === 0) return 'No Solana DEX pool';
+        if (r.exitCoveragePct !== null && r.exitCoveragePct < 1) return 'Exit pool <1% of collateral';
+        if ((r.primaryReason || '').toLowerCase().includes('borrow')) return 'Borrow market empty';
+        if ((r.primaryReason || '').toLowerCase().includes('token-2022')) return 'Token-2022 restricted';
+        return 'Hard risk check failed';
+      }
+      if (r.routing === 'WATCH') return 'Issuer redeem unverified';
+      return 'Passes hard checks';
+    }
+
+    // ==================== NAVIGATION ====================
+    document.querySelectorAll('.top-nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.top-nav button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const sec = btn.dataset.section;
+        ['markets', 'chains', 'replay'].forEach((s) => {
+          document.getElementById('section-' + s).hidden = s !== sec;
+        });
+        if (sec === 'chains' && !chainsData) loadChains();
+      });
+    });
+
+    // ==================== FILTER HANDLERS ====================
+    document.querySelectorAll('[data-fstatus]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedStatuses.add(cb.dataset.fstatus);
+        else selectedStatuses.delete(cb.dataset.fstatus);
+        renderTable();
+      });
+    });
+    document.querySelectorAll('[data-fcat]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedCats.add(cb.dataset.fcat);
+        else selectedCats.delete(cb.dataset.fcat);
+        renderTable();
+      });
+    });
+    document.querySelectorAll('[data-fstd]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedStds.add(cb.dataset.fstd);
+        else selectedStds.delete(cb.dataset.fstd);
+        renderTable();
+      });
+    });
+    document.getElementById('toggleHideStale').addEventListener('change', (e) => {
+      hideStale = e.target.checked;
+      renderTable();
+    });
+    document.getElementById('toggleMktShock').addEventListener('change', (e) => {
+      mktShockEnabled = e.target.checked;
+      document.getElementById('mktShockPanel').hidden = !mktShockEnabled;
+      renderTable();
+    });
+    function onMktShockChange() {
+      mktShocks.SOL_LST = Number(document.getElementById('msSol').value);
+      mktShocks.BTC = Number(document.getElementById('msBtc').value);
+      mktShocks.RWA_STABLE = Number(document.getElementById('msRwa').value);
+      mktShocks.OTHER = Number(document.getElementById('msOther').value);
+      const fmtS = (v) => (v > 0 ? '+' : '') + v + '%';
+      document.getElementById('msSolLbl').textContent = fmtS(mktShocks.SOL_LST);
+      document.getElementById('msBtcLbl').textContent = fmtS(mktShocks.BTC);
+      document.getElementById('msRwaLbl').textContent = fmtS(mktShocks.RWA_STABLE);
+      document.getElementById('msOtherLbl').textContent = fmtS(mktShocks.OTHER);
+      renderTable();
+    }
+    function applyMktShockPreset(sol, btc, rwa, other) {
+      document.getElementById('msSol').value = String(sol);
+      document.getElementById('msBtc').value = String(btc);
+      document.getElementById('msRwa').value = String(rwa);
+      document.getElementById('msOther').value = String(other);
+      onMktShockChange();
+    }
+    function evalRowShock(row) {
+      const collatShock = getSymbolShock(row.symbol);
+      const borrowShock = row.primaryBorrowSymbol ? getSymbolShock(row.primaryBorrowSymbol) : 0;
+      const mult = Number(document.getElementById('mktShockLtvMult')?.value ?? 0.85);
+      const maxLtv = row.maxLtv || 0.75;
+      const liqT = row.liquidationThreshold || Math.min(0.95, maxLtv + 0.08);
+      const startLtv = maxLtv * mult;
+      const shockedLtv = collatShock <= -99 ? 99 : startLtv * ((1 + borrowShock / 100) / (1 + collatShock / 100));
+      const sameAssetHedge = collatShock !== 0 && collatShock === borrowShock;
+      const liquidated = !sameAssetHedge && shockedLtv >= liqT;
+      const nearLiq = !sameAssetHedge && !liquidated && shockedLtv >= liqT * 0.9;
+      return { shockPct: collatShock, borrowShock, sameAssetHedge, startLtv, shockedLtv, liqT, liquidated, nearLiq };
+    }
+    document.getElementById('searchInput').addEventListener('input', renderTable);
+
+    function setAllStatuses(on) {
+      document.querySelectorAll('[data-fstatus]').forEach((cb) => {
+        cb.checked = on;
+        if (on) selectedStatuses.add(cb.dataset.fstatus);
+        else selectedStatuses.delete(cb.dataset.fstatus);
+      });
+      renderTable();
+    }
+    function setAllCats(on) {
+      document.querySelectorAll('[data-fcat]').forEach((cb) => {
+        cb.checked = on;
+        if (on) selectedCats.add(cb.dataset.fcat);
+        else selectedCats.delete(cb.dataset.fcat);
+      });
+      renderTable();
+    }
+
+    document.querySelectorAll('#section-markets th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        if (sortKey === k) sortAsc = !sortAsc;
+        else { sortKey = k; sortAsc = k === 'exitCoveragePct' || k === 'symbol'; }
+        renderTable();
+      });
+    });
+
+    // ==================== INIT ====================
+    async function init() {
+      const [lbRes, rpRes] = await Promise.all([fetch('/api/leaderboard'), fetch('/api/replay')]);
+      lbData = await lbRes.json();
+      replayData = await rpRes.json();
+
+      // Annotate categories + fetch yield from leaderboard cards if present
+      for (const r of lbData.leaderboard) {
+        r.category = classifyCategory(r);
+      }
+
+      document.getElementById('hdrSol').textContent = lbData.marketRegime.solUsd ? '$' + lbData.marketRegime.solUsd.toFixed(2) : '—';
+      document.getElementById('hdrBtc').textContent = lbData.marketRegime.btcUsd ? '$' + Math.round(lbData.marketRegime.btcUsd).toLocaleString() : '—';
+
+      // Populate dropdown counts
+      const rows = lbData.leaderboard;
+      document.getElementById('cntReady').textContent = rows.filter((r) => r.routing === 'HUMAN_REVIEW').length;
+      document.getElementById('cntWatch').textContent = rows.filter((r) => r.routing === 'WATCH').length;
+      document.getElementById('cntBlocked').textContent = rows.filter((r) => r.routing === 'BLOCKED').length;
+      document.getElementById('cntRwa').textContent = rows.filter((r) => r.category === 'RWA_STABLE').length;
+      document.getElementById('cntSol').textContent = rows.filter((r) => r.category === 'SOL_LST').length;
+      document.getElementById('cntBtc').textContent = rows.filter((r) => r.category === 'BTC').length;
+      document.getElementById('cntOther').textContent = rows.filter((r) => r.category === 'OTHER').length;
+      document.getElementById('cntSpl').textContent = rows.filter((r) => (r.tokenStandard || 'spl-token') === 'spl-token').length;
+      document.getElementById('cntT22').textContent = rows.filter((r) => r.tokenStandard === 'token-2022').length;
+
+      renderFeaturedCards();
+      renderTable();
+      initReplaySelector();
+      renderReplay();
+    }
+
+    function renderFeaturedCards() {
+      const picks = FEATURED_SYMBOLS
+        .map((sym) => lbData.leaderboard.find((r) => r.symbol === sym))
+        .filter(Boolean);
+
+      document.getElementById('featuredCards').innerHTML = picks.map((r) => {
+        const cov = r.exitCoveragePct;
+        const covStr = cov === null ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(2) + '%';
+        const dotColor = r.routing === 'BLOCKED' ? 'var(--red)' : r.routing === 'WATCH' ? 'var(--purple)' : 'var(--sage)';
+        const shortMkt = r.kaminoMarketName.replace(' Market', '').replace('Sentora ', '');
+        return `
+          <div class="feat-card" onclick="openDrawer('${esc(r.cardId)}')">
+            <div class="feat-left">
+              <div class="proto-pill">
+                ${r.imageUrl ? `<img src="${esc(r.imageUrl)}" alt="" style="width:15px;height:15px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.remove()" />` : `<span class="proto-dot" style="background:${dotColor}"></span>`}
+                <span>${esc(shortMkt)}</span>
+              </div>
+              <div>
+                <div class="feat-title">${esc(r.symbol)}</div>
+                <div class="feat-status ${r.routing === 'BLOCKED' ? 'c-red' : r.routing === 'WATCH' ? 'c-purple' : 'c-green'}">
+                  ${routeLabel(r.routing)} · ${esc(shortRowWhy(r))}
+                </div>
+              </div>
+            </div>
+            <div class="feat-right">
+              <div>
+                <div class="feat-stat-lbl">Exit Liquidity</div>
+                <div class="feat-apy ${covCls(cov)}">${covStr}</div>
+              </div>
+              <div>
+                <div class="feat-stat-lbl">Collateral</div>
+                <div class="feat-tvl">${fmtExact(r.kaminoCollateralUsd)}</div>
+              </div>
+              <button type="button" class="feat-btn" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Inspect &amp; Simulate</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFilterIndicators(visibleCount, totalCount) {
+      document.getElementById('statusDdCount').textContent = selectedStatuses.size === 3 ? 'All' : String(selectedStatuses.size);
+      document.getElementById('catDdCount').textContent = selectedCats.size === 4 ? 'All' : String(selectedCats.size);
+      document.getElementById('stdDdCount').textContent = selectedStds.size === 2 ? 'All' : String(selectedStds.size);
+
+      const chips = [`<span class="chip"><span class="mono">${visibleCount}</span> of ${totalCount} Kamino markets</span>`];
+      if (selectedStatuses.size < 3) {
+        for (const s of selectedStatuses) {
+          chips.push(`<span class="chip">Status: ${routeLabel(s)}</span>`);
+        }
+      }
+      if (selectedCats.size < 4) {
+        const names = { RWA_STABLE: 'RWA & Stable', SOL_LST: 'SOL & LST', BTC: 'BTC', OTHER: 'JLP & Other' };
+        for (const c of selectedCats) chips.push(`<span class="chip">${names[c]}</span>`);
+      }
+      if (hideStale) {
+        chips.push(`<span class="chip">Hiding stale pools <button onclick="document.getElementById('toggleHideStale').click()">×</button></span>`);
+      }
+      document.getElementById('activeChips').innerHTML = chips.join('');
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      let rows = lbData.leaderboard.filter((r) => {
+        if (!selectedStatuses.has(r.routing)) return false;
+        if (!selectedCats.has(r.category)) return false;
+        const std = r.tokenStandard || 'spl-token';
+        if (!selectedStds.has(std)) return false;
+        if (hideStale && r.isStale) return false;
+        if (q && !r.symbol.toLowerCase().includes(q) && !r.kaminoMarketName.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        const av = a[sortKey] ?? -1, bv = b[sortKey] ?? -1;
+        if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+        return sortAsc ? av - bv : bv - av;
+      });
+
+      renderFilterIndicators(rows.length, lbData.leaderboard.length);
+
+      const anyMktShock = mktShockEnabled && Object.values(mktShocks).some((v) => v !== 0);
+      if (mktShockEnabled) {
+        let liqCount = 0, nearCount = 0, liqTvlUsd = 0, trappedTvlUsd = 0;
+        for (const r of rows) {
+          const st = evalRowShock(r);
+          if (st.liquidated) {
+            liqCount++;
+            liqTvlUsd += r.kaminoCollateralUsd || 0;
+            if ((r.exitCoveragePct ?? 0) < 10) trappedTvlUsd += r.kaminoCollateralUsd || 0;
+          } else if (st.nearLiq) {
+            nearCount++;
+          }
+        }
+        const multPct = Math.round(Number(document.getElementById('mktShockLtvMult')?.value ?? 0.85) * 100);
+        document.getElementById('mktShockSummary').innerHTML = anyMktShock
+          ? `<span>Liquidated Markets: <strong class="${liqCount > 0 ? 'c-red' : 'c-green'}">${liqCount}</strong> of ${rows.length}</span>
+             <span>Near Liquidation: <strong class="${nearCount > 0 ? 'c-amber' : ''}">${nearCount}</strong></span>
+             <span data-tip="Upper-bound stress figure: total reserve TVL of markets where a hypothetical borrower at ${multPct}% of Max LTV would hit liquidation (actual per-wallet LTVs vary).">Hypothetical TVL at ${multPct}% LTV: <strong class="${liqTvlUsd > 0 ? 'c-red' : ''}">${fmtUsd(liqTvlUsd)}</strong></span>
+             <span>Thin-Exit Risk (&lt;10% cov): <strong class="${trappedTvlUsd > 0 ? 'c-red' : ''}">${fmtUsd(trappedTvlUsd)}</strong></span>`
+          : 'Move any slider or click a crash preset above to stress-test all 77 Kamino markets at once.';
+      }
+
+      if (rows.length === 0) {
+        document.getElementById('marketTableBody').innerHTML =
+          `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">No Kamino markets match your selected filters.</td></tr>`;
+        return;
+      }
+
+      document.getElementById('marketTableBody').innerHTML = rows.map((r) => {
+        const cov = r.exitCoveragePct;
+        const covStr = cov === null ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(2) + '%';
+        const isSel = currentCard && currentCard.cardId === r.cardId;
+        const apyStr = r.assetYieldApyPct != null ? r.assetYieldApyPct.toFixed(2) + '%' : '—';
+        let shockTagHtml = '';
+        if (anyMktShock) {
+          const st = evalRowShock(r);
+          if (st.shockPct !== 0 || st.borrowShock !== 0) {
+            shockTagHtml = st.sameAssetHedge
+              ? `<div style="margin-top:4px;"><span class="status-tag st-PASS" data-tip="Both ${esc(r.symbol)} collateral and borrowed ${esc(r.primaryBorrowSymbol)} move ${st.shockPct}% together, so LTV stays unchanged."><i></i>Survives (Same-Asset ${esc(r.primaryBorrowSymbol)} debt)</span></div>`
+              : st.liquidated
+                ? `<div style="margin-top:4px;"><span class="status-tag st-BLOCKED"><i></i>💀 Liquidated (LTV ${(st.shockedLtv*100).toFixed(0)}%/${(st.liqT*100).toFixed(0)}%)</span></div>`
+                : st.nearLiq
+                  ? `<div style="margin-top:4px;"><span class="status-tag st-WARN"><i></i>Near Liq (LTV ${(st.shockedLtv*100).toFixed(0)}%/${(st.liqT*100).toFixed(0)}%)</span></div>`
+                  : `<div style="margin-top:4px;"><span class="status-tag st-PASS"><i></i>Survives (LTV ${(st.shockedLtv*100).toFixed(0)}%/${(st.liqT*100).toFixed(0)}%)</span></div>`;
+          }
+        }
+        return `
+          <tr class="${isSel ? 'active-row' : ''}" onclick="openDrawer('${esc(r.cardId)}')">
+            <td>
+              <div class="vault-cell">
+                ${tokenIconHtml(r.symbol, r.imageUrl)}
+                <div>
+                  <div class="vault-name">${esc(r.symbol)}</div>
+                  <div class="vault-sub">${esc(r.kaminoMarketName)}${r.tokenStandard === 'token-2022' ? ' · Token-2022' : ''}${r.isStale ? ' · Stale' : ''}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              ${statusTag(r.routing, routeLabel(r.routing))}
+              <div class="vault-sub" style="margin-top:3px;">${esc(shortRowWhy(r))}</div>
+              ${shockTagHtml}
+            </td>
+            <td class="right">${fmtExact(r.kaminoCollateralUsd)}</td>
+            <td class="right">${fmtExact(r.summedPoolsReserveUsd)}</td>
+            <td class="right ${covCls(cov)}" style="font-weight:600">${covStr}</td>
+            <td class="right">${apyStr}</td>
+            <td class="right">
+              <button type="button" class="row-action ${isSel ? 'selected-btn' : ''}" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">
+                ${isSel ? '✓ Inspecting' : 'Simulate'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== SLIDE-OVER INSPECTOR DRAWER ====================
+    async function openDrawer(cardId) {
+      document.getElementById('drawerBackdrop').classList.add('open');
+      document.getElementById('drawer').classList.add('open');
+
+      const res = await fetch('/api/cards/' + encodeURIComponent(cardId));
+      currentCard = await res.json();
+      const maxL = Math.max(1, currentCard.asset.maxLeverage || 1);
+      calcLeverage = maxL <= 1.2 ? 1.0 : Number(Math.min(3.0, Math.max(1.5, maxL * 0.65)).toFixed(1));
+      const matchedRow = lbData?.leaderboard?.find((r) => r.cardId === cardId);
+      collatShockPct = mktShockEnabled && matchedRow ? getSymbolShock(matchedRow.symbol) : 0;
+      borrowShockPct = mktShockEnabled && matchedRow?.primaryBorrowSymbol ? getSymbolShock(matchedRow.primaryBorrowSymbol) : 0;
+      renderDrawer(currentCard);
+      renderTable();
+
+      const needsDeep =
+        currentCard.asset.assetYieldApyPct === null ||
+        currentCard.gates.exit.metrics.liquidationThreshold === null ||
+        ((currentCard.gates.exit.metrics.jupiterExitQuotes?.length ?? 0) === 0 &&
+          currentCard.gates.exit.metrics.summedPoolsReserveUsd > 0);
+      if (needsDeep && !deepLoading.has(cardId)) runDeepProbe(cardId);
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      document.getElementById('drawer').classList.remove('open');
+    }
+
+    async function runDeepProbe(cid) {
+      if (!cid || deepLoading.has(cid)) return;
+      deepLoading.add(cid);
+      if (currentCard && currentCard.cardId === cid) renderDrawer(currentCard);
+      try {
+        const res = await fetch(`/api/cards/${encodeURIComponent(cid)}/deep`, { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          const lbRes = await fetch('/api/leaderboard');
+          lbData = await lbRes.json();
+          for (const r of lbData.leaderboard) r.category = classifyCategory(r);
+          if (currentCard && currentCard.cardId === cid) {
+            currentCard = data;
+            renderDrawer(currentCard);
+          }
+          renderTable();
+        }
+      } finally {
+        deepLoading.delete(cid);
+        if (currentCard && currentCard.cardId === cid) renderDrawer(currentCard);
+      }
+    }
+
+    function plainVerdict(card) {
+      const a = card.gates.access, e = card.gates.entry, x = card.gates.exit;
+      if (card.routing === 'BLOCKED') {
+        const bits = [];
+        if (x.metrics.summedPoolsReserveUsd === 0) bits.push(`$0 Solana DEX pools against ${fmtUsd(x.metrics.kaminoCollateralUsd)} collateral`);
+        else if (x.metrics.exitCoverageAllPoolsPct !== null && x.metrics.exitCoverageAllPoolsPct < 1) bits.push(`Solana pools hold only ${fmtUsd(x.metrics.summedPoolsReserveUsd)} vs ${fmtUsd(x.metrics.kaminoCollateralUsd)} locked on Kamino (${x.metrics.exitCoverageAllPoolsPct}%)`);
+        if (x.metrics.jupiterExitQuotes?.some((q) => q.sizeUsd === 100000 && !q.tradable)) bits.push(`no Jupiter route for a $100K sell`);
+        if (e.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT' || f.code === 'NO_ACTIVE_BORROW_RESERVE')) bits.push(`only ${fmtUsd(e.metrics.primaryBorrowAvailableUsd)} free ${e.metrics.primaryBorrowSymbol || 'borrow'} liquidity`);
+        if (a.status === 'BLOCKED') bits.push(`restrictive Token-2022 controls active on-chain`);
+        return 'Blocked: ' + bits.slice(0, 2).join('; ') + '.';
+      }
+      if (card.routing === 'WATCH') {
+        return `DEX swaps work on Solana, but native ${a.metrics.issuerName || 'issuer'} redemption is unverified and pools cover ${x.metrics.exitCoverageAllPoolsPct}% of collateral.`;
+      }
+      return `Passes hard checks: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} in Solana exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.primaryBorrowAvailableUsd)} free ${e.metrics.primaryBorrowSymbol || ''} to borrow.`;
+    }
+
+    function gateLine(kind, gate) {
+      const m = gate.metrics;
+      if (kind === 'access') {
+        if (gate.status === 'BLOCKED') return 'Token-2022 restrictions (frozen/delegate/hook) active on-chain';
+        if (gate.status === 'UNKNOWN') return 'Swappable on DEX; primary issuer redeem on Solana unverified';
+        if (gate.status === 'WARN') return `${m.tokenStandard}; issuer holds freeze/mint keys`;
+        return 'Permissionless Solana SPL token';
+      }
+      if (kind === 'entry') {
+        if (gate.status === 'BLOCKED') return `Borrow empty (${fmtUsd(m.primaryBorrowAvailableUsd)} free) or price off NAV`;
+        if (m.isStale) return `Stale spot price (${fmtUsd(m.mainPool24hVolUsd)} 24h vol); ${fmtUsd(m.primaryBorrowAvailableUsd)} free borrow`;
+        return `${fmtUsd(m.primaryBorrowAvailableUsd)} free ${m.primaryBorrowSymbol || ''} (${m.primaryBorrowUtilizationPct ?? '—'}% used · ${m.primaryBorrowApyPct ?? '—'}% APY)`;
+      }
+      if (gate.status === 'BLOCKED') return m.summedPoolsReserveUsd === 0 ? 'No Solana DEX pools ($0)' : `Only ${m.exitCoverageAllPoolsPct}% exit coverage (${fmtUsd(m.summedPoolsReserveUsd)})`;
+      return `${m.exitCoverageAllPoolsPct}% exit coverage across ${m.poolsCount} Solana pool${m.poolsCount === 1 ? '' : 's'}`;
+    }
+
+    function setDeposit(v) {
+      calcDepositUsd = Math.max(100, Number(v) || 0);
+      const inp = document.getElementById('depInput');
+      if (inp && Number(inp.value) !== calcDepositUsd) inp.value = String(calcDepositUsd);
+      document.querySelectorAll('#depPresets button').forEach((b) => b.classList.toggle('active', Number(b.dataset.usd) === calcDepositUsd));
+      renderCalc();
+      renderImpactSim();
+    }
+    function setLev(v) { calcLeverage = Number(v); renderCalc(); renderImpactSim(); }
+    function setShock(collat, borrow) {
+      if (collat !== null && collat !== undefined) collatShockPct = Number(collat);
+      if (borrow !== null && borrow !== undefined) borrowShockPct = Number(borrow);
+      const cEl = document.getElementById('shockCollatSlider');
+      const bEl = document.getElementById('shockBorrowSlider');
+      if (cEl) cEl.value = String(collatShockPct);
+      if (bEl) bEl.value = String(borrowShockPct);
+      renderImpactSim();
+    }
+
+    function renderImpactSim() {
+      if (!currentCard) return;
+      const box = document.getElementById('impactSimOut');
+      if (!box) return;
+      const e = currentCard.gates.entry.metrics, x = currentCard.gates.exit.metrics;
+      const maxLev = Math.max(1, currentCard.asset.maxLeverage || 1);
+      const L = Math.min(maxLev, Math.max(1, calcLeverage));
+      const c0 = calcDepositUsd * L;
+      const d0 = calcDepositUsd * (L - 1);
+      const c1 = c0 * (1 + collatShockPct / 100);
+      const d1 = d0 * (1 + borrowShockPct / 100);
+      const liqT = x.liquidationThreshold ?? Math.min(0.95, currentCard.asset.maxLtv + 0.05);
+      const liqBonus = (x.maxLiquidationBonusPct ?? 5) / 100;
+      const ltv1 = c1 > 0 ? d1 / c1 : 99;
+      const isLiquidated = L > 1 && ltv1 >= liqT;
+      const isNearLiq = L > 1 && !isLiquidated && ltv1 >= liqT * 0.9;
+
+      const netEquity = isLiquidated
+        ? Math.max(0, c1 * (1 - liqBonus) - d1)
+        : Math.max(0, c1 - d1);
+      const pnlUsd = netEquity - calcDepositUsd;
+      const pnlPct = calcDepositUsd > 0 ? (pnlUsd / calcDepositUsd) * 100 : 0;
+
+      const remainingDropPct = L > 1 && c1 > 0 ? -((1 - d1 / (c1 * liqT)) * 100) : null;
+      const healthFill = L <= 1 ? 100 : isLiquidated ? 100 : Math.min(100, Math.max(4, (ltv1 / liqT) * 100));
+      const healthColor = isLiquidated ? 'var(--red)' : isNearLiq ? 'var(--amber)' : 'var(--sage)';
+
+      const quotes = x.jupiterExitQuotes || [];
+      let exitNote = '';
+      if (x.summedPoolsReserveUsd === 0) {
+        exitNote = 'Trapped: $0 DEX pool on Solana';
+      } else if (quotes.length > 0) {
+        const sorted = [...quotes].sort((a, b) => a.sizeUsd - b.sizeUsd);
+        const m = sorted.find((q) => q.sizeUsd >= c1) || sorted[sorted.length - 1];
+        exitNote = !m.tradable
+          ? `Trapped: no ${fmtUsd(c1)} route on Jupiter`
+          : `Self-exit costs ${m.vsRefNavPct}% (${fmtSigned(c1 * ((m.vsRefNavPct ?? 0) / 100))})`;
+      } else {
+        exitNote = `Solana DEX pools: ${fmtUsd(x.summedPoolsReserveUsd)}`;
+      }
+
+      const cLbl = document.getElementById('shockCollatLbl');
+      const bLbl = document.getElementById('shockBorrowLbl');
+      if (cLbl) {
+        cLbl.textContent = `${collatShockPct > 0 ? '+' : ''}${collatShockPct}%`;
+        cLbl.className = 'shock-val ' + (collatShockPct < 0 ? 'c-red' : collatShockPct > 0 ? 'c-green' : 'muted');
+      }
+      if (bLbl) {
+        bLbl.textContent = `${borrowShockPct > 0 ? '+' : ''}${borrowShockPct}%`;
+        bLbl.className = 'shock-val ' + (borrowShockPct > 0 ? 'c-red' : borrowShockPct < 0 ? 'c-green' : 'muted');
+      }
+
+      box.innerHTML = `
+        <div class="shock-cards">
+          <div class="shock-card ${isLiquidated ? 'liq-danger' : ''}">
+            <div class="k">Net Value</div>
+            <div class="v ${netEquity < calcDepositUsd ? 'c-red' : netEquity > calcDepositUsd ? 'c-green' : ''}">${fmtExact(netEquity)}</div>
+            <div class="s">from ${fmtExact(calcDepositUsd)} initial</div>
+            <div class="health-bar"><span style="width:${Math.min(100, Math.max(0, (netEquity / Math.max(1, calcDepositUsd)) * 100)).toFixed(0)}%;background:${netEquity < calcDepositUsd ? 'var(--red)' : 'var(--sage)'}"></span></div>
+          </div>
+          <div class="shock-card ${pnlUsd < 0 ? (isLiquidated ? 'liq-danger' : 'liq-warn') : ''}">
+            <div class="k">Shocked PnL</div>
+            <div class="v ${pnlUsd < 0 ? 'c-red' : pnlUsd > 0 ? 'c-green' : ''}">${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(1)}%</div>
+            <div class="s">${fmtSigned(pnlUsd)} · LTV ${L <= 1 ? '0%' : (ltv1 * 100).toFixed(1) + '% / ' + (liqT * 100).toFixed(0) + '%'}</div>
+            <div class="health-bar"><span style="width:${healthFill.toFixed(0)}%;background:${healthColor}"></span></div>
+          </div>
+          <div class="shock-card ${isLiquidated ? 'liq-danger' : isNearLiq ? 'liq-warn' : ''}">
+            <div class="k">Liquidation &amp; Exit</div>
+            <div class="v ${isLiquidated ? 'c-red' : isNearLiq ? 'c-amber' : 'c-green'}">
+              ${L <= 1 ? 'Safe (1×)' : isLiquidated ? '💀 Liquidated' : isNearLiq ? 'Near Liq' : `${remainingDropPct.toFixed(1)}% left`}
+            </div>
+            <div class="s">${esc(exitNote)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCalc() {
+      if (!currentCard) return;
+      const out = document.getElementById('calcOut');
+      if (!out) return;
+      const e = currentCard.gates.entry.metrics, x = currentCard.gates.exit.metrics;
+      const maxLev = Math.max(1, currentCard.asset.maxLeverage || 1);
+      const L = Math.min(maxLev, Math.max(1, calcLeverage));
+      const posUsd = calcDepositUsd * L;
+      const debtUsd = calcDepositUsd * (L - 1);
+      const ltv = L > 1 ? (L - 1) / L : 0;
+
+      const levLbl = document.getElementById('levLbl');
+      if (levLbl) levLbl.textContent = `${L.toFixed(1)}× (${(ltv * 100).toFixed(0)}% LTV)`;
+
+      const y = currentCard.asset.assetYieldApyPct;
+      const b = e.primaryBorrowApyPct;
+      const hasRates = y !== null && y !== undefined && b !== null && b !== undefined;
+      const netApy = hasRates ? L * y - (L - 1) * b : null;
+      const yrUsd = netApy !== null ? calcDepositUsd * (netApy / 100) : null;
+      const moUsd = yrUsd !== null ? yrUsd / 12 : null;
+      const beRate = hasRates && L > 1 ? (L * y) / (L - 1) : null;
+
+      const freeBorrow = e.primaryBorrowAvailableUsd ?? 0;
+      const borrowCap = L > 1 ? Math.floor(freeBorrow / (L - 1)) : Infinity;
+      const dexBlocked = currentCard.gates.exit.status === 'BLOCKED' || x.summedPoolsReserveUsd < 25_000;
+      const dexCap = dexBlocked ? 0 : Math.floor((x.summedPoolsReserveUsd * 0.25) / L);
+      const safeMax = Math.min(borrowCap, dexCap);
+      const limiter = dexBlocked
+        ? 'Solana DEX exit blocked'
+        : safeMax === dexCap
+          ? `25% of Solana pools (${fmtUsd(x.summedPoolsReserveUsd)})`
+          : `Kamino free ${e.primaryBorrowSymbol || 'borrow'} (${fmtUsd(freeBorrow)})`;
+
+      const liqT = x.liquidationThreshold;
+      const liqDrop = L > 1 && liqT && ltv > 0 ? -((1 - ltv / liqT) * 100) : null;
+
+      const quotes = x.jupiterExitQuotes || [];
+      const loading = deepLoading.has(currentCard.cardId);
+      let exitVal = loading ? 'Loading…' : '—';
+      let exitSub = loading ? 'Fetching Jupiter quotes…' : 'No quote data';
+      let exitCls = 'muted';
+      if (quotes.length > 0) {
+        const sorted = [...quotes].sort((a, b) => a.sizeUsd - b.sizeUsd);
+        const m = sorted.find((q) => q.sizeUsd >= posUsd) || sorted[sorted.length - 1];
+        if (!m.tradable) { exitVal = 'No route'; exitSub = `Cannot sell ${fmtUsd(posUsd)} on Solana`; exitCls = 'c-red'; }
+        else {
+          const pct = m.vsRefNavPct ?? -(m.priceImpactPct ?? 0);
+          exitVal = fmtSigned(posUsd * (pct / 100));
+          exitSub = `${pct}% vs NAV on ${fmtUsd(posUsd)} exit`;
+          exitCls = pct <= -5 ? 'c-red' : pct <= -1 ? 'c-amber' : 'c-green';
+        }
+      } else if (x.summedPoolsReserveUsd === 0) {
+        exitVal = 'No pool ($0)'; exitSub = 'Zero DEX liquidity on Solana'; exitCls = 'c-red';
+      }
+
+      let alert = '';
+      if (currentCard.routing === 'BLOCKED') {
+        alert = `<div class="alert-note bad"><strong>Blocked:</strong> Paper yield shows ${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : 'positive APY'}, but safe deposit cap is $0 (${esc(limiter)}).</div>`;
+      } else if (hasRates && L > 1 && b > y) {
+        alert = `<div class="alert-note warn"><strong>Borrow costs more than yield:</strong> ${esc(e.primaryBorrowSymbol || 'Borrow')} (${b}%) &gt; asset yield (${y}%). Holding at 1.0× earns more than looping.</div>`;
+      } else if (Number.isFinite(safeMax) && calcDepositUsd > safeMax) {
+        alert = `<div class="alert-note warn"><strong>Deposit exceeds safe cap:</strong> ${fmtExact(calcDepositUsd)} &gt; ${fmtExact(safeMax)} cap (${esc(limiter)}).</div>`;
+      }
+
+      out.innerHTML = `
+        <div class="calc-grid">
+          <div class="cm">
+            <div class="k">Est. Profit (Year / Month) <span class="info-i" data-tip="Deposit × (L × Yield − (L − 1) × Borrow APY).">ⓘ</span></div>
+            <div class="v ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : loading ? 'Loading…' : '—'}</div>
+            <div class="s">${moUsd !== null ? `${fmtSigned(moUsd)}/mo · ${netApy.toFixed(2)}% Net APY` : loading ? 'Fetching live APY…' : '—'}</div>
+          </div>
+          <div class="cm">
+            <div class="k">Safe Max Deposit (${L.toFixed(1)}×) <span class="info-i" data-tip="Min of Kamino free borrow capacity and 25% of Solana exit pool depth.">ⓘ</span></div>
+            <div class="v ${safeMax === 0 ? 'c-red' : calcDepositUsd > safeMax ? 'c-amber' : 'c-green'}">${Number.isFinite(safeMax) ? fmtExact(safeMax) : 'Uncapped'}</div>
+            <div class="s">${esc(limiter)}</div>
+          </div>
+          <div class="cm">
+            <div class="k">Position Size &amp; Debt <span class="info-i" data-tip="Total collateral = Deposit × L; Debt = Deposit × (L − 1).">ⓘ</span></div>
+            <div class="v">${fmtExact(posUsd)}</div>
+            <div class="s">${fmtExact(calcDepositUsd)} equity + ${fmtExact(debtUsd)} ${esc(e.primaryBorrowSymbol || 'debt')}</div>
+          </div>
+          <div class="cm">
+            <div class="k">Instant Exit Impact ($) <span class="info-i" data-tip="Live Jupiter sell quote impact vs CoinGecko NAV for your full position.">ⓘ</span></div>
+            <div class="v ${exitCls}">${exitVal}</div>
+            <div class="s">${esc(exitSub)}</div>
+          </div>
+          <div class="cm">
+            <div class="k">Break-Even Borrow <span class="info-i" data-tip="(L × Yield) ÷ (L − 1). Borrow APY above this level loses money.">ⓘ</span></div>
+            <div class="v">${L <= 1 ? 'No debt' : beRate !== null ? beRate.toFixed(2) + '%' : '—'}</div>
+            <div class="s">${L <= 1 ? '1.0× hold' : beRate !== null ? `Current ${b}% · cushion ${(beRate - b).toFixed(2)}%` : '—'}</div>
+          </div>
+          <div class="cm">
+            <div class="k">Liquidation Buffer <span class="info-i" data-tip="Collateral drop that hits Kamino's liquidation threshold (${liqT ? (liqT*100).toFixed(0)+'%' : '—'}).">ⓘ</span></div>
+            <div class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'No liq' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : loading ? 'Loading…' : '—'}</div>
+            <div class="s">${L <= 1 ? 'Zero debt' : liqT ? `LTV ${(ltv*100).toFixed(0)}% vs ${(liqT*100).toFixed(0)}%` : '—'}</div>
+          </div>
+        </div>
+        ${alert}
+      `;
+    }
+
+    function renderDrawer(card) {
+      const a = card.gates.access, e = card.gates.entry, x = card.gates.exit;
+      const cov = x.metrics.exitCoverageAllPoolsPct;
+      const covStr = cov === null ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(2) + '%';
+      const maxLev = Math.max(1, card.asset.maxLeverage || 1);
+      const quotes = x.metrics.jupiterExitQuotes || [];
+
+      document.getElementById('drawerIcon').innerHTML = tokenIconHtml(card.asset.symbol, card.asset.imageUrl, 'lg');
+      document.getElementById('drawerTitle').textContent = card.asset.symbol;
+      document.getElementById('drawerSub').textContent = `${card.asset.kaminoMarketName} · Max LTV ${(card.asset.maxLtv * 100).toFixed(0)}% (${maxLev}×)`;
+
+      const jupHtml = quotes.length > 0
+        ? `
+          <div>
+            <div class="dim" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:7px;">Live Jupiter Exit Test (${esc(card.asset.symbol)} → USDC)</div>
+            <div class="jup-grid">
+              ${quotes.map((q) => {
+                const diff = q.tradable && q.outUsdc != null ? q.outUsdc - q.sizeUsd : null;
+                const cls = !q.tradable ? 'c-red' : q.vsRefNavPct <= -5 ? 'c-red' : q.vsRefNavPct <= -1 ? 'c-amber' : 'c-green';
+                return `
+                  <div class="jup-box">
+                    <div class="k">Sell ${fmtUsd(q.sizeUsd)}</div>
+                    <div class="v ${cls}">${q.tradable ? fmtExact(q.outUsdc) : 'No route'}</div>
+                    <div class="s">${q.tradable ? `${fmtSigned(diff)} (${q.vsRefNavPct}%)` : 'Untradable'}</div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`
+        : '';
+
+      document.getElementById('drawerBody').innerHTML = `
+        <div class="verdict-card vc-${card.routing}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+            ${statusTag(card.routing, routeLabel(card.routing))}
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="row-action" style="padding:4px 10px;font-size:11.5px;" onclick="jumpToReplay('${esc(card.cardId)}')">90d Replay →</button>
+              <span class="mono dim" style="font-size:11px;">CoinGecko API</span>
+            </div>
+          </div>
+          <div style="font-size:13px;color:var(--text);line-height:1.5;">${esc(plainVerdict(card))}</div>
+        </div>
+
+        <div class="stat-row-3">
+          <div class="mini-box">
+            <div class="k">Collateral <span class="info-i" data-tip="USD value of this collateral token supplied on Kamino (excludes borrow-side stablecoin/SOL supply included in Kamino's 'Market size').">ⓘ</span></div>
+            <div class="v">${fmtUsd(x.metrics.kaminoCollateralUsd)}</div>
+            <div class="s">Yield ${card.asset.assetYieldApyPct != null ? card.asset.assetYieldApyPct + '%' : '—'}</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">Exit Pools</div>
+            <div class="v ${covCls(cov)}">${fmtUsd(x.metrics.summedPoolsReserveUsd)}</div>
+            <div class="s">${x.metrics.poolsCount} Solana pool${x.metrics.poolsCount === 1 ? '' : 's'}</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">Exit Liquidity</div>
+            <div class="v ${covCls(cov)}">${covStr}</div>
+            <div class="s">${x.metrics.collateralToMainPoolMultiple ? x.metrics.collateralToMainPoolMultiple + '× pool' : '—'}</div>
+          </div>
+        </div>
+
+        <div class="calc-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13px;">Position &amp; Risk Simulator</strong>
+            <span class="dim" style="font-size:11px;">Hover ⓘ for formula</span>
+          </div>
+          <div class="calc-inputs">
+            <div class="ctrl-box">
+              <div style="font-size:11px;color:var(--muted);">Your Deposit (USD)</div>
+              <input id="depInput" type="number" min="100" step="1000" value="${calcDepositUsd}" oninput="setDeposit(this.value)" />
+              <div class="preset-row" id="depPresets">
+                ${[10000, 50000, 100000, 500000].map((u) => `<button type="button" class="preset-btn ${calcDepositUsd === u ? 'active' : ''}" data-usd="${u}" onclick="setDeposit(${u})">${fmtUsd(u)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="ctrl-box">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+                <span>Loop Leverage</span>
+                <strong class="mono" style="color:var(--text)" id="levLbl">${calcLeverage.toFixed(1)}×</strong>
+              </div>
+              <input type="range" min="1" max="${maxLev}" step="0.1" value="${calcLeverage}" oninput="setLev(this.value)" />
+              <div class="mono dim" style="display:flex;justify-content:space-between;font-size:10px;"><span>1.0× Hold</span><span>Max ${maxLev}×</span></div>
+            </div>
+          </div>
+          <div id="calcOut"></div>
+        </div>
+
+        <!-- KAMINO-STYLE IMPACT / PRICE SHOCK SIMULATOR -->
+        <div class="shock-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13px;" data-tip="Inspired by Kamino's Impact Simulator: drag price shocks to see exact Net Value, PnL, when you get liquidated, AND whether Solana DEX pools let you self-exit in time.">
+              Impact Simulator (Price Shock) ⓘ
+            </strong>
+            <div class="shock-presets" style="margin:0;">
+              <button type="button" class="preset-btn" onclick="setShock(0, 0)">0%</button>
+              <button type="button" class="preset-btn" onclick="setShock(-10, 0)">−10%</button>
+              <button type="button" class="preset-btn" onclick="setShock(-20, 0)">−20%</button>
+              <button type="button" class="preset-btn" onclick="setShock(-35, 0)">−35%</button>
+              ${x.metrics.worstSingleDayWickPct != null ? `<button type="button" class="preset-btn active" onclick="setShock(${Math.round(x.metrics.worstSingleDayWickPct)}, 0)" data-tip="Applies this token's real worst single-day wick over the last 90 days from CoinGecko OHLCV.">90d Wick (${x.metrics.worstSingleDayWickPct}%)</button>` : ''}
+            </div>
+          </div>
+
+          <div class="shock-row">
+            <div style="display:flex;align-items:center;gap:7px;">
+              ${tokenIconHtml(card.asset.symbol, card.asset.imageUrl, 'sm')}
+              <div><div style="font-weight:600;font-size:12px;">${esc(card.asset.symbol)}</div><div class="dim" style="font-size:10px;">Collateral</div></div>
+            </div>
+            <div class="shock-slider-wrap">
+              <input id="shockCollatSlider" type="range" min="-60" max="60" step="1" value="${collatShockPct}" oninput="setShock(this.value, null)" />
+              <div class="shock-ticks"><span>-60%</span><span>0%</span><span>+60%</span></div>
+            </div>
+            <div class="shock-val muted" id="shockCollatLbl">0%</div>
+          </div>
+
+          <div class="shock-row">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="token-avatar sm" style="background:var(--card-tint);color:var(--muted)">${esc((e.metrics.primaryBorrowSymbol || 'USD').slice(0, 3))}</span>
+              <div><div style="font-weight:600;font-size:12px;">${esc(e.metrics.primaryBorrowSymbol || 'Debt')}</div><div class="dim" style="font-size:10px;">Borrowed</div></div>
+            </div>
+            <div class="shock-slider-wrap">
+              <input id="shockBorrowSlider" type="range" min="-40" max="40" step="1" value="${borrowShockPct}" oninput="setShock(null, this.value)" />
+              <div class="shock-ticks"><span>-40%</span><span>0%</span><span>+40%</span></div>
+            </div>
+            <div class="shock-val muted" id="shockBorrowLbl">0%</div>
+          </div>
+
+          <div id="impactSimOut"></div>
+        </div>
+
+        <div class="gate-list">
+          <div class="gate-item"><strong>Access</strong><span class="muted">${esc(gateLine('access', a))}</span>${statusTag(a.status)}</div>
+          <div class="gate-item"><strong>Entry</strong><span class="muted">${esc(gateLine('entry', e))}</span>${statusTag(e.status)}</div>
+          <div class="gate-item"><strong>Exit</strong><span class="muted">${esc(gateLine('exit', x))}</span>${statusTag(x.status)}</div>
+        </div>
+
+        ${jupHtml}
+
+        <details class="tech-box">
+          <summary>
+            <span>Technical details &amp; JSON receipts (${card.receipts.length})</span>
+            <span class="mono dim" style="font-size:11px;">${esc(card.cardHash.slice(0, 12))}…</span>
+          </summary>
+          <div class="kv-grid">
+            <span class="k">Solana Mint</span><span class="v">${esc(card.asset.mint.slice(0, 10))}…${esc(card.asset.mint.slice(-6))}</span>
+            <span class="k">Token Standard (RPC)</span><span class="v">${esc(a.metrics.tokenStandard)}${a.metrics.rpcExtensions.length ? ' (' + esc(a.metrics.rpcExtensions.join(', ')) + ')' : ''}</span>
+            <span class="k">RPC Mint / Freeze Auth</span><span class="v">${a.metrics.rpcMintAuthority ? 'Active' : 'Revoked'} / ${a.metrics.rpcFreezeAuthority ? 'Active' : 'Revoked'}</span>
+            <span class="k">Top-10 Holders Share</span><span class="v">${a.metrics.top10HoldersPct != null ? a.metrics.top10HoldersPct.toFixed(1) + '%' : '—'}</span>
+            <span class="k">CoinGecko NAV vs Pool</span><span class="v">${e.metrics.cgNavPriceUsd != null ? '$' + e.metrics.cgNavPriceUsd.toFixed(4) : '—'} vs ${e.metrics.mainPoolPriceUsd != null ? '$' + e.metrics.mainPoolPriceUsd.toFixed(4) : '—'}</span>
+            <span class="k">24h Vol / Last Trade</span><span class="v">${fmtUsd(e.metrics.mainPool24hVolUsd)} / ${e.metrics.lastTradeAgeHours != null ? e.metrics.lastTradeAgeHours + 'h ago' : '—'}</span>
+            <span class="k">DEX / Issuer Redemption</span><span class="v">${esc(x.metrics.dexExitClock)} / ${esc(x.metrics.issuerRedemptionClock || 'Unverified')}</span>
+            <span class="k">90d Worst Wick</span><span class="v">${x.metrics.worstSingleDayWickPct != null ? x.metrics.worstSingleDayWickPct + '%' : '—'}</span>
+          </div>
+          <div class="receipt-chips">
+            ${card.receipts.map((r) => `<button type="button" class="receipt-chip" onclick="openReceipt('${esc(r.id)}')">[${esc(r.source)}] ${esc(r.id.slice(0, 26))}</button>`).join('')}
+          </div>
+        </details>
+      `;
+      renderCalc();
+      renderImpactSim();
+    }
+
+    // ==================== MATRYOSHKA CHAINS ====================
+    const chainShows = new Set(['safe']);
+    let lowFxOnly = false;
+    document.querySelectorAll('[data-cshow]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) chainShows.add(cb.dataset.cshow);
+        else chainShows.delete(cb.dataset.cshow);
+        renderChains();
+      });
+    });
+    document.getElementById('toggleLowFx').addEventListener('change', (e) => {
+      lowFxOnly = e.target.checked;
+      renderChains();
+    });
+
+    async function loadChains() {
+      const res = await fetch(`/api/chains?safety=${chainSafety}`);
+      chainsData = await res.json();
+      renderChains();
+    }
+    function setChainDeposit(v) {
+      chainDepositUsd = Math.max(100, Number(v) || 100_000);
+      const inp = document.getElementById('chainDepInput');
+      if (inp && Number(inp.value) !== chainDepositUsd) inp.value = String(chainDepositUsd);
+      renderChains();
+    }
+    function setChainSafety(s) { chainSafety = s; loadChains(); }
+    function setChainShock() {
+      chainShockLeg1 = Number(document.getElementById('csLeg1')?.value ?? 0);
+      chainShockBorrow = Number(document.getElementById('csBorrow')?.value ?? 0);
+      chainShockLeg2 = Number(document.getElementById('csLeg2')?.value ?? 0);
+      document.getElementById('csLeg1Val').textContent = (chainShockLeg1 > 0 ? '+' : '') + chainShockLeg1 + '%';
+      document.getElementById('csBorrowVal').textContent = (chainShockBorrow > 0 ? '+' : '') + chainShockBorrow + '%';
+      document.getElementById('csLeg2Val').textContent = (chainShockLeg2 > 0 ? '+' : '') + chainShockLeg2 + '%';
+      renderChains();
+    }
+    function resetChainShocks() {
+      document.getElementById('csLeg1').value = '0';
+      document.getElementById('csBorrow').value = '0';
+      document.getElementById('csLeg2').value = '0';
+      setChainShock();
+    }
+
+    function renderChains() {
+      if (!chainsData) return;
+      document.getElementById('chainsSummary').textContent =
+        `${chainsData.cardsAnalyzed} reserves · ${chainsData.safeChainsCount} safe · ${chainsData.watchChainsCount} watch · ${chainsData.trapChainsCount} traps`;
+      document.getElementById('chainFilterLabel').textContent =
+        chainShows.size === 3 ? 'All' : Array.from(chainShows).join(', ') || 'None';
+
+      let list = [];
+      if (chainShows.has('safe')) list.push(...(lowFxOnly ? chainsData.lowFxSafeChains : chainsData.safeChains));
+      if (chainShows.has('watch')) list.push(...chainsData.watchChains.filter((c) => !lowFxOnly || c.fxRisk === 'LOW_SAME_PEG'));
+      if (chainShows.has('traps')) list.push(...chainsData.trapChains.filter((c) => !lowFxOnly || c.fxRisk === 'LOW_SAME_PEG'));
+
+      const el = document.getElementById('chainsList');
+      if (list.length === 0) {
+        el.innerHTML = `<div class="chain-card muted">No chains match your selected filters.</div>`;
+        return;
+      }
+
+      el.innerHTML = list.slice(0, 18).map((c) => {
+        const dep = chainDepositUsd;
+        const bor = Math.round(dep * c.leg1.usedLtv);
+        const yr = Math.round(dep * (c.combinedNetApyPct / 100));
+        const mo = Math.round(yr / 12);
+        const fxTag = c.fxRisk === 'LOW_SAME_PEG' ? statusTag('PASS', 'Same Peg (Low FX)') : c.fxRisk === 'MEDIUM_CORRELATED' ? statusTag('WARN', 'Correlated FX') : statusTag('BLOCKED', 'Cross-Asset FX');
+
+        const anyShock = chainShockLeg1 !== 0 || chainShockBorrow !== 0 || chainShockLeg2 !== 0;
+        const c1Shocked = dep * (1 + chainShockLeg1 / 100);
+        const d1Shocked = bor * (1 + chainShockBorrow / 100);
+        const c2Shocked = bor * (1 + chainShockLeg2 / 100);
+        const liqT1 = c.leg1.liquidationThreshold ?? 0.85;
+        const ltv1Shocked = c1Shocked > 0 ? d1Shocked / c1Shocked : 99;
+        const leg1Liquidated = ltv1Shocked >= liqT1;
+        const netChainEquity = leg1Liquidated
+          ? Math.max(0, c1Shocked * 0.95 - d1Shocked) + c2Shocked
+          : Math.max(0, c1Shocked - d1Shocked + c2Shocked);
+        const shockPnl = netChainEquity - dep;
+        const shockBanner = anyShock
+          ? `<div class="alert-note ${leg1Liquidated ? 'bad' : shockPnl < 0 ? 'warn' : ''}" style="margin:10px 0 0;">
+               <strong>Shock Test (Leg 1 ${chainShockLeg1}%, Borrow ${chainShockBorrow}%, Leg 2 ${chainShockLeg2}%):</strong>
+               Net Value <strong>${fmtExact(netChainEquity)}</strong> (${fmtSigned(shockPnl)}) ·
+               Leg 1 LTV <strong>${(ltv1Shocked * 100).toFixed(1)}% / ${(liqT1 * 100).toFixed(0)}%</strong> →
+               <strong class="${leg1Liquidated ? 'c-red' : 'c-green'}">${leg1Liquidated ? '💀 Leg 1 LIQUIDATED' : 'Survives'}</strong>
+             </div>`
+          : '';
+
+        return `
+          <div class="chain-card cc-${c.verdict}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                ${tokenIconHtml(c.leg1.symbol, c.leg1.imageUrl, 'sm')}
+                <strong style="font-size:15px;">${esc(c.title)}</strong>
+                ${tokenIconHtml(c.leg2.symbol, c.leg2.imageUrl, 'sm')}
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span data-tip="${esc(c.fxRiskReason)}">${fxTag}</span>
+                ${statusTag(c.verdict === 'SAFE' ? 'SAFE' : c.verdict, c.verdict === 'SAFE' ? 'Safe Chain' : c.verdict === 'WATCH' ? 'Watch' : 'Blocked Trap')}
+              </div>
+            </div>
+            ${shockBanner}
+            <div class="chain-steps">
+              <div class="step-card"><div class="lbl">1 · Deposit Leg 1</div><div class="val">${fmtExact(dep)} ${esc(c.leg1.symbol)}</div><div class="sub">${esc(c.leg1.kaminoMarketName)} · ${c.leg1.collateralYieldApyPct}% APY</div></div>
+              <div class="step-arr">→</div>
+              <div class="step-card"><div class="lbl">2 · Borrow (${(c.leg1.usedLtv*100).toFixed(0)}% LTV)</div><div class="val">${fmtExact(bor)} ${esc(c.leg1.borrowSymbol)}</div><div class="sub">Costs ${c.leg1.borrowApyPct}% · ${fmtUsd(c.leg1.borrowAvailableUsd)} free</div></div>
+              <div class="step-arr">→</div>
+              <div class="step-card"><div class="lbl">3 · Deposit Leg 2</div><div class="val">${fmtExact(bor)} ${esc(c.leg2.symbol)}</div><div class="sub">${esc(c.leg2.kaminoMarketName)} · ${c.leg2.collateralYieldApyPct}% APY</div></div>
+            </div>
+            <div class="chain-metrics">
+              <div class="cm"><div class="k">Combined Profit</div><div class="v ${c.verdict === 'BLOCKED' ? 'c-amber' : 'c-green'}">${fmtSigned(yr)}/yr</div><div class="s">${fmtSigned(mo)}/mo · ${c.combinedNetApyPct}% APY</div></div>
+              <div class="cm"><div class="k">Safe Max Deposit</div><div class="v ${c.safeMaxDepositUsd === 0 ? 'c-red' : dep > c.safeMaxDepositUsd ? 'c-amber' : 'c-green'}">${fmtExact(c.safeMaxDepositUsd)}</div><div class="s">${esc(c.bottleneck)}</div></div>
+              <div class="cm"><div class="k">Weakest Exit Link</div><div class="v ${covCls(c.weakestExitCoveragePct)}">${c.weakestExitCoveragePct}%</div><div class="s">${c.weakestLeg === 'LEG_1' ? esc(c.leg1.symbol) : esc(c.leg2.symbol)}</div></div>
+              <div class="cm"><div class="k">Leg 1 Liq Buffer</div><div class="v">${c.leg1.liqDropBufferPct != null ? c.leg1.liqDropBufferPct + '%' : '—'}</div><div class="s">LTV ${(c.leg1.usedLtv*100).toFixed(0)}% vs ${c.leg1.liquidationThreshold ? (c.leg1.liquidationThreshold*100).toFixed(0)+'%' : '—'}</div></div>
+            </div>
+            <div style="margin-top:11px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);">
+              <span>${esc(c.verdictReason)}</span>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="row-action" onclick="openDrawer('${esc(c.leg1.cardId)}')">Inspect ${esc(c.leg1.symbol)}</button>
+                <button type="button" class="row-action" onclick="openDrawer('${esc(c.leg2.cardId)}')">Inspect ${esc(c.leg2.symbol)}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== MULTI-ASSET 90-DAY REPLAY ====================
+    let currentReplayCardId = 'ONyc_47tfyE';
+    const REPLAY_PRESETS = ['ONyc', 'syrupUSDC', 'nOPAL', 'PST', 'JLP'];
+
+    function initReplaySelector() {
+      if (!lbData) return;
+      const rows = lbData.leaderboard;
+      const presetRows = REPLAY_PRESETS
+        .map((sym) => rows.find((r) => r.symbol === sym))
+        .filter(Boolean);
+
+      document.getElementById('replayQuickPills').innerHTML = presetRows.map((r) => `
+        <button type="button" class="row-action ${r.cardId === currentReplayCardId ? 'selected-btn' : ''}"
+                data-rpcard="${esc(r.cardId)}"
+                style="display:inline-flex;align-items:center;gap:6px;"
+                onclick="loadReplayByCardId('${esc(r.cardId)}')">
+          ${tokenIconHtml(r.symbol, r.imageUrl, 'sm')}
+          <span>${esc(r.symbol)}</span>
+        </button>
+      `).join('');
+
+      const sel = document.getElementById('replayAssetSelect');
+      sel.innerHTML = rows.map((r) =>
+        `<option value="${esc(r.cardId)}" ${r.cardId === currentReplayCardId ? 'selected' : ''}>${esc(r.symbol)} — ${esc(r.kaminoMarketName)} (${r.primaryBorrowSymbol || 'no borrow'})</option>`
+      ).join('');
+    }
+
+    async function loadReplayByCardId(cardId) {
+      if (!cardId) return;
+      currentReplayCardId = cardId;
+      document.querySelectorAll('#replayQuickPills button').forEach((b) =>
+        b.classList.toggle('selected-btn', b.dataset.rpcard === cardId),
+      );
+      const sel = document.getElementById('replayAssetSelect');
+      if (sel && sel.value !== cardId) sel.value = cardId;
+
+      document.getElementById('replaySubtitle').textContent = 'Loading 90-day Kamino reserve history + CoinGecko pool OHLCV…';
+      try {
+        const res = await fetch('/api/replay?cardId=' + encodeURIComponent(cardId));
+        const data = await res.json();
+        if (!res.ok) {
+          document.getElementById('replaySubtitle').textContent = data.error || 'Replay unavailable for this market.';
+          document.getElementById('replayKpis').innerHTML = '';
+          document.getElementById('replayChart').innerHTML = `<div class="muted" style="padding:24px;text-align:center;">${esc(data.error || 'No replay data')}</div>`;
+          document.getElementById('replayAlertsBody').innerHTML = '';
+          return;
+        }
+        replayData = data;
+        renderReplay();
+      } catch (err) {
+        document.getElementById('replaySubtitle').textContent = 'Replay failed: ' + err.message;
+      }
+    }
+
+    function jumpToReplay(cardId) {
+      closeDrawer();
+      document.querySelector('.top-nav button[data-section="replay"]').click();
+      loadReplayByCardId(cardId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderReplay() {
+      if (!replayData || !replayData.summary) return;
+      const s = replayData.summary;
+      const a = replayData.asset;
+      const borSym = a.borrowSymbol || 'USDC';
+
+      document.getElementById('replayTitle').textContent = `${a.symbol} · 90-Day Historical Replay`;
+      document.getElementById('replayWindow').textContent = `${replayData.windowStart || '—'} → ${replayData.windowEnd || '—'} (${replayData.daysReplayed}d)`;
+      document.getElementById('replayChartTitle').innerHTML =
+        `Free ${esc(borSym)} Available to Borrow · ${esc(a.kaminoMarketName)} <span class="info-i" data-tip="Red shaded bands show days where free borrow liquidity dropped below $100K. Amber dots mark days with CoinGecko pool OHLCV wicks ≤ −2%.">ⓘ</span>`;
+      document.getElementById('replayColBorrow').textContent = `Free ${borSym}`;
+      document.getElementById('replaySubtitle').textContent =
+        `${a.symbol} (${a.kaminoMarketName}) had positive loop carry on ${s.positiveCarryPct}% of days; free ${borSym} dropped below $100K on ${s.entryBlockedPct}% of days (${s.entryBlockedDays}/${replayData.daysReplayed}), with ${s.wickAlertDays} CoinGecko pool wick days ≤ −2%.`;
+      document.getElementById('replayAlertsCount').textContent = `${replayData.alerts.length} flips`;
+
+      document.getElementById('replayKpis').innerHTML = `
+        <div class="mini-box"><div class="k">Blocked Days (&lt;$100K)</div><div class="v ${s.entryBlockedDays > 0 ? 'c-red' : 'c-green'}">${s.entryBlockedPct}%</div><div class="s">${s.entryBlockedDays} of ${replayData.daysReplayed} days</div></div>
+        <div class="mini-box"><div class="k">Positive Carry Days</div><div class="v ${s.positiveCarryPct >= 50 ? 'c-green' : 'c-amber'}">${s.positiveCarryPct}%</div><div class="s">${s.positiveCarryDays} of ${replayData.daysReplayed} days</div></div>
+        <div class="mini-box"><div class="k">Peak Utilization</div><div class="v c-amber">${s.peakUtilizationPct}%</div><div class="s">Peak ${esc(borSym)} borrow ${s.peakBorrowApyPct}%</div></div>
+        <div class="mini-box"><div class="k">CoinGecko Wick Alerts</div><div class="v ${s.wickAlertDays >= 5 ? 'c-red' : s.wickAlertDays > 0 ? 'c-amber' : 'c-green'}">${s.wickAlertDays}</div><div class="s">Worst wick ${s.worstWickPct != null ? s.worstWickPct + '%' : '—'}</div></div>
+      `;
+
+      const days = replayData.timeline;
+      if (!days || days.length === 0) {
+        document.getElementById('replayChart').innerHTML = `<div class="muted" style="padding:24px;text-align:center;">No historical reserve points returned by Kamino.</div>`;
+        return;
+      }
+      const W = 1120, H = 230, padL = 58, padR = 48, padT = 14, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxFree = Math.max(1_500_000, ...days.map((d) => d.freeBorrowLiquidityUsd));
+      const xFor = (i) => padL + (i / Math.max(1, days.length - 1)) * plotW;
+      const yFor = (val) => padT + plotH - (val / maxFree) * plotH;
+      const barW = plotW / Math.max(1, days.length);
+
+      const rects = days.map((d, i) => d.entryStatus === 'BLOCKED' ? `<rect x="${(xFor(i) - barW / 2).toFixed(1)}" y="${padT}" width="${(barW + 0.6).toFixed(1)}" height="${plotH}" fill="rgba(212,106,106,0.18)" />` : '').join('');
+      const pts = days.map((d, i) => `${xFor(i).toFixed(1)},${yFor(d.freeBorrowLiquidityUsd).toFixed(1)}`).join(' ');
+      const wickDots = days.map((d, i) => d.exitWickStatus === 'WARN' ? `<circle cx="${xFor(i).toFixed(1)}" cy="${yFor(d.freeBorrowLiquidityUsd).toFixed(1)}" r="4.2" fill="#d4a85a" stroke="#0c0e0d" stroke-width="1.3" />` : '').join('');
+      const ticks = [0, Math.round(maxFree / 2), maxFree].map((v) => `
+        <line x1="${padL}" y1="${yFor(v).toFixed(1)}" x2="${W - padR}" y2="${yFor(v).toFixed(1)}" stroke="rgba(226,236,228,0.08)" />
+        <text x="${padL - 8}" y="${(yFor(v) + 3).toFixed(1)}" text-anchor="end" fill="#8a948c" font-size="10" font-family="monospace">${fmtUsd(v)}</text>
+      `).join('');
+      const xLbls = [0, Math.floor(days.length / 2), days.length - 1].map((i) =>
+        `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="#8a948c" font-size="10" font-family="monospace">${days[i].date}</text>`
+      ).join('');
+      const hover = days.map((d, i) =>
+        `<rect x="${(xFor(i) - barW / 2).toFixed(1)}" y="${padT}" width="${Math.max(5, barW).toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair" onmouseenter="showReplayDay(${i})" />`
+      ).join('');
+
+      document.getElementById('replayChart').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+          ${ticks}${rects}
+          <line x1="${padL}" y1="${yFor(100_000).toFixed(1)}" x2="${W - padR}" y2="${yFor(100_000).toFixed(1)}" stroke="#d46a6a" stroke-dasharray="4,4" />
+          <text x="${W - padR + 6}" y="${(yFor(100_000) + 3).toFixed(1)}" fill="#d46a6a" font-size="9" font-family="monospace">$100K</text>
+          <polyline fill="none" stroke="#67b377" stroke-width="1.9" points="${pts}" />
+          ${wickDots}
+          ${xLbls}${hover}
+        </svg>
+      `;
+
+      document.getElementById('replayAlertsBody').innerHTML = replayData.alerts.length > 0
+        ? replayData.alerts.map((a) => `
+          <tr>
+            <td class="mono">${esc(a.date)}</td>
+            <td class="mono muted" style="font-size:11.5px;">${esc(a.gate)}</td>
+            <td>${statusTag(a.from)} <span class="dim">→</span> ${statusTag(a.to)}</td>
+            <td class="right">${fmtExact(a.freeBorrowLiquidityUsd)}</td>
+            <td class="right">${a.utilizationPct}%</td>
+            <td class="muted">${esc(a.reason)}</td>
+          </tr>
+        `).join('')
+        : `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted)">No gate state flips triggered during this 90-day window.</td></tr>`;
+    }
+    function showReplayDay(i) {
+      const d = replayData.timeline[i];
+      if (!d) return;
+      const borSym = replayData.asset?.borrowSymbol || 'USDC';
+      document.getElementById('replayHover').innerHTML = `
+        <span>Date <strong>${d.date}</strong></span>
+        <span>Status <strong>${d.entryStatus}</strong></span>
+        <span>Free ${esc(borSym)} <strong>${fmtExact(d.freeBorrowLiquidityUsd)}</strong></span>
+        <span>Utilization <strong>${d.utilizationPct}%</strong></span>
+        <span>Borrow APY <strong>${d.borrowApyPct}%</strong></span>
+        <span>CG Pool Wick <strong>${d.poolDailyWickPct != null ? d.poolDailyWickPct + '%' : '—'}</strong></span>
+      `;
+    }
+
+    // ==================== RECEIPT MODAL ====================
+    async function openReceipt(id) {
+      const res = await fetch('/api/receipts/' + encodeURIComponent(id));
+      const data = await res.json();
+      document.getElementById('modalTitle').textContent = data.id || id;
+      document.getElementById('modalSub').textContent = `${data.method || 'GET'} ${data.endpoint || ''} · HTTP ${data.httpStatus || ''} · ${data.fetchedAt || ''}`;
+      document.getElementById('modalPre').textContent = JSON.stringify(data, null, 2);
+      document.getElementById('receiptModal').classList.add('open');
+    }
+    function closeModal() { document.getElementById('receiptModal').classList.remove('open'); }
+    document.getElementById('receiptModal').addEventListener('click', (e) => { if (e.target.id === 'receiptModal') closeModal(); });
+
+    init().catch((err) => {
+      document.body.innerHTML = `<pre style="padding:24px;color:#d46a6a">Failed to load UI: ${err.message}</pre>`;
+    });
+  </script>
+</body>
+</html>
