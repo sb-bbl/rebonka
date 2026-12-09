@@ -50,7 +50,7 @@ describe('rebonka routing rules (Section 6)', () => {
 });
 
 describe('rebonka deterministic gates', () => {
-  it('blocks Token-2022 permanentDelegate and flags RPC vs CoinGecko discrepancy', () => {
+  it('blocks Token-2022 permanentDelegate and notes authorities CoinGecko does not report', () => {
     const metrics: AccessMetrics = {
       tokenStandard: 'token-2022',
       mintExists: true,
@@ -63,7 +63,8 @@ describe('rebonka deterministic gates', () => {
       hasPausable: false,
       cgReportedMintAuthority: null,
       cgReportedFreezeAuthority: null,
-      authorityDiscrepancy: true,
+      authorityDiscrepancy: false,
+      cgAuthorityNotReported: true,
       holdersCount: 297,
       top10HoldersPct: 98.4,
       gtScore: 37.6,
@@ -74,7 +75,42 @@ describe('rebonka deterministic gates', () => {
     const res = evaluateAccessGate(metrics, thresholds, ['r1']);
     assert.equal(res.status, 'BLOCKED');
     assert.ok(res.findings.some((f) => f.code === 'TOKEN_2022_PERMANENT_DELEGATE'));
+    assert.ok(res.findings.some((f) => f.code === 'CG_AUTHORITY_NOT_REPORTED'));
+    assert.ok(!res.findings.some((f) => f.code === 'RPC_CG_AUTHORITY_DISCREPANCY'));
+  });
+
+  it('warns on a discrepancy only when CoinGecko says "no" and the chain says active', () => {
+    const metrics: AccessMetrics = {
+      tokenStandard: 'spl-token',
+      mintExists: true,
+      rpcMintAuthority: null,
+      rpcFreezeAuthority: null,
+      rpcExtensions: [],
+      hasTransferHook: false,
+      hasPermanentDelegate: false,
+      hasDefaultFrozenState: false,
+      hasPausable: false,
+      cgReportedMintAuthority: 'no',
+      cgReportedFreezeAuthority: 'no',
+      authorityDiscrepancy: true,
+      cgAuthorityNotReported: false,
+      holdersCount: 5000,
+      top10HoldersPct: 20,
+      gtScore: 90,
+      solanaMintRedeemVerified: null,
+      issuerName: null,
+    };
+
+    const res = evaluateAccessGate(metrics, thresholds, ['r1']);
+    assert.equal(res.status, 'WARN');
     assert.ok(res.findings.some((f) => f.code === 'RPC_CG_AUTHORITY_DISCREPANCY'));
+
+    const missing = evaluateAccessGate(
+      { ...metrics, authorityDiscrepancy: false, cgAuthorityNotReported: true },
+      thresholds,
+      ['r1'],
+    );
+    assert.equal(missing.status, 'PASS');
   });
 
   it('flags stale quote and blocks shut borrow liquidity on Entry', () => {

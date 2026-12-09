@@ -27,7 +27,7 @@ Long-tail RWA vaults on Solana can display `$15M–$150M+` of collateral on Kami
 From a live scan of Kamino (`52` markets, `77` collateral reserves, `64` unique mints):
 - **45 `BLOCKED`** · **2 `WATCH`** · **30 `HUMAN_REVIEW`**
 - **24 stale DEX quotes** (`24h vol < $1,000` or last trade `> 12h` ago)
-- **37 authority discrepancies** caught where CoinGecko `/info` reported disabled/null authorities while live Solana RPC `getMultipleAccounts` (`jsonParsed`) showed active `mintAuthority`, `freezeAuthority`, or Token-2022 transfer restrictions (`FWDI`, `MSTRx`, `PAX Gold`).
+- **37 reserves where Solana RPC completes the picture:** CoinGecko `/info` returned no value for a mint or freeze authority that live Solana RPC `getMultipleAccounts` (`jsonParsed`) shows active (`FWDI`, `MSTRx`, `PAX Gold`). Where CoinGecko does report the field, it agreed with the chain in every case.
 
 | Asset | Kamino Market | Kamino Collateral | Solana Pools | Exit Coverage | Routing | Key Finding |
 | --- | --- | ---: | ---: | ---: | --- | --- |
@@ -83,7 +83,7 @@ All numeric outputs are computed by pure deterministic functions in [`src/engine
 
 - **Zero LLM-invented numbers:** All metrics, gate verdicts, routing outcomes, and replay alerts come strictly from deterministic TypeScript code and logged API receipts. An LLM may only ever generate optional narrative memos — never numbers or gate overrides.
 - **Honest `UNKNOWN` states:** Missing or unverified data (such as unverified native Solana issuer redemption or unfetched deep Jupiter quotes) never defaults to `PASS`; it emits `UNKNOWN` with an explicit `whatWouldResolve` explanation.
-- **Solana RPC is the authority source of truth:** CoinGecko `/info` often returns `null` or `"no"` for mint/freeze authorities even when active on-chain. `rebonka` always verifies against Solana RPC `getMultipleAccounts` (`jsonParsed`) and flags discrepancies explicitly.
+- **Solana RPC is the authority source of truth:** CoinGecko `/info` does not always carry mint/freeze authorities. `rebonka` always reads them from Solana RPC `getMultipleAccounts` (`jsonParsed`), notes when CoinGecko has no value, and raises a discrepancy only when the two sources contradict each other.
 - **Stale / Dead pool awareness:** Pools with `< $1,000` 24h volume or trades older than `12h` are explicitly flagged as stale rather than treated as healthy spot prices.
 - **No-lookahead 90-day replay:** Daily state evaluations (`PASS` / `WARN` / `BLOCKED`) and state-flip alerts in [`src/engine/replay.ts`](src/engine/replay.ts) use only information available on or before day $t$.
 

@@ -105,7 +105,15 @@ export function evaluateAccessGate(
       code: 'RPC_CG_AUTHORITY_DISCREPANCY',
       severity: 'WARN',
       message:
-        'Solana RPC detected active mint/freeze authority where CoinGecko /info reported null — on-chain RPC truth applied.',
+        'CoinGecko /info reports a mint/freeze authority as disabled while Solana RPC shows it active — on-chain RPC value applied.',
+    });
+  }
+  if (metrics.cgAuthorityNotReported) {
+    findings.push({
+      code: 'CG_AUTHORITY_NOT_REPORTED',
+      severity: 'PASS',
+      message:
+        'CoinGecko /info has no value for an authority that is active on-chain — read from Solana RPC.',
     });
   }
   if (metrics.top10HoldersPct !== null && metrics.top10HoldersPct >= t.warnTop10HoldersPct) {

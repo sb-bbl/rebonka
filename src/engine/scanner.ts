@@ -84,6 +84,7 @@ export interface LeaderboardReport {
     humanReview: number;
     staleQuotes: number;
     authorityDiscrepancies: number;
+    authoritiesNotReported: number;
   };
   marketRegime: {
     btcUsd: number | null;
@@ -700,8 +701,12 @@ export async function runKaminoScan(deps: {
       cgReportedFreezeAuthority: md.info?.freeze_authority ?? null,
       authorityDiscrepancy:
         Boolean(md.info) &&
-        ((Boolean(md.rpc.mintAuthority) && cgAuthEnabled(md.info?.mint_authority) !== true) ||
-          (Boolean(md.rpc.freezeAuthority) && cgAuthEnabled(md.info?.freeze_authority) !== true)),
+        ((Boolean(md.rpc.mintAuthority) && cgAuthEnabled(md.info?.mint_authority) === false) ||
+          (Boolean(md.rpc.freezeAuthority) && cgAuthEnabled(md.info?.freeze_authority) === false)),
+      cgAuthorityNotReported:
+        Boolean(md.info) &&
+        ((Boolean(md.rpc.mintAuthority) && cgAuthEnabled(md.info?.mint_authority) === null) ||
+          (Boolean(md.rpc.freezeAuthority) && cgAuthEnabled(md.info?.freeze_authority) === null)),
       holdersCount: md.info?.holders?.count ?? null,
       top10HoldersPct: top10Pct,
       gtScore: md.info?.gt_score ?? null,
@@ -842,6 +847,8 @@ export async function runKaminoScan(deps: {
       humanReview: cards.filter((c) => c.routing === 'HUMAN_REVIEW').length,
       staleQuotes: cards.filter((c) => c.gates.entry.metrics.isStale).length,
       authorityDiscrepancies: cards.filter((c) => c.gates.access.metrics.authorityDiscrepancy)
+        .length,
+      authoritiesNotReported: cards.filter((c) => c.gates.access.metrics.cgAuthorityNotReported)
         .length,
     },
     marketRegime: {
