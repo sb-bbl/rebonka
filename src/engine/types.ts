@@ -38,6 +38,12 @@ export interface AccessMetrics {
   hasPermanentDelegate: boolean;
   hasDefaultFrozenState: boolean;
   hasPausable: boolean;
+  /** Program a transferHook points to; null when the extension is absent or has no program set. */
+  transferHookProgramId: string | null;
+  /** Address of the permanent delegate; null when the extension is absent or unset. */
+  permanentDelegateAddress: string | null;
+  /** True when the pausable extension is present and transfers are paused right now. */
+  isPaused: boolean;
   cgReportedMintAuthority: string | null;
   cgReportedFreezeAuthority: string | null;
   authorityDiscrepancy: boolean;

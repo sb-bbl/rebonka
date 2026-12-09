@@ -50,7 +50,7 @@ describe('rebonka routing rules (Section 6)', () => {
 });
 
 describe('rebonka deterministic gates', () => {
-  it('blocks Token-2022 permanentDelegate and flags RPC vs CoinGecko discrepancy', () => {
+  it('warns on an idle permanentDelegate instead of blocking, and flags RPC vs CoinGecko discrepancy', () => {
     const metrics: AccessMetrics = {
       tokenStandard: 'token-2022',
       mintExists: true,
@@ -61,6 +61,9 @@ describe('rebonka deterministic gates', () => {
       hasPermanentDelegate: true,
       hasDefaultFrozenState: false,
       hasPausable: false,
+      transferHookProgramId: null,
+      permanentDelegateAddress: '2Q755RWTf9Wbw3JSY3zwmpLv7k2pfezsTbVmrsMjKoSM',
+      isPaused: false,
       cgReportedMintAuthority: null,
       cgReportedFreezeAuthority: null,
       authorityDiscrepancy: true,
@@ -72,9 +75,62 @@ describe('rebonka deterministic gates', () => {
     };
 
     const res = evaluateAccessGate(metrics, thresholds, ['r1']);
-    assert.equal(res.status, 'BLOCKED');
-    assert.ok(res.findings.some((f) => f.code === 'TOKEN_2022_PERMANENT_DELEGATE'));
+    assert.equal(res.status, 'UNKNOWN'); // issuer route unverified; the delegate alone is a WARN
+    assert.equal(
+      res.findings.find((f) => f.code === 'TOKEN_2022_PERMANENT_DELEGATE')?.severity,
+      'WARN',
+    );
     assert.ok(res.findings.some((f) => f.code === 'RPC_CG_AUTHORITY_DISCREPANCY'));
+  });
+
+  it('blocks Access only on frozen-by-default accounts or a live pause', () => {
+    // Shape of a tokenized stock: pausable (not paused), delegate set, hook with no program.
+    const openCompliance: AccessMetrics = {
+      tokenStandard: 'token-2022',
+      mintExists: true,
+      rpcMintAuthority: null,
+      rpcFreezeAuthority: null,
+      rpcExtensions: ['pausableConfig', 'permanentDelegate', 'transferHook', 'defaultAccountState'],
+      hasTransferHook: true,
+      hasPermanentDelegate: true,
+      hasDefaultFrozenState: false,
+      hasPausable: true,
+      transferHookProgramId: null,
+      permanentDelegateAddress: '2Q755RWTf9Wbw3JSY3zwmpLv7k2pfezsTbVmrsMjKoSM',
+      isPaused: false,
+      cgReportedMintAuthority: null,
+      cgReportedFreezeAuthority: null,
+      authorityDiscrepancy: false,
+      holdersCount: 5000,
+      top10HoldersPct: 20,
+      gtScore: 90,
+      solanaMintRedeemVerified: null,
+      issuerName: null,
+    };
+
+    const open = evaluateAccessGate(openCompliance, thresholds, ['r1']);
+    assert.equal(open.status, 'WARN');
+    assert.ok(open.findings.some((f) => f.code === 'TOKEN_2022_PAUSABLE'));
+    assert.ok(open.findings.some((f) => f.code === 'TOKEN_2022_TRANSFER_HOOK_INACTIVE'));
+
+    const paused = evaluateAccessGate({ ...openCompliance, isPaused: true }, thresholds, ['r1']);
+    assert.equal(paused.status, 'BLOCKED');
+    assert.ok(paused.findings.some((f) => f.code === 'TOKEN_2022_PAUSED'));
+
+    const frozen = evaluateAccessGate(
+      { ...openCompliance, hasDefaultFrozenState: true },
+      thresholds,
+      ['r1'],
+    );
+    assert.equal(frozen.status, 'BLOCKED');
+
+    const liveHook = evaluateAccessGate(
+      { ...openCompliance, transferHookProgramId: 'HookProgram1111111111111111111111111111111' },
+      thresholds,
+      ['r1'],
+    );
+    assert.equal(liveHook.status, 'UNKNOWN');
+    assert.ok(liveHook.findings.find((f) => f.code === 'TOKEN_2022_TRANSFER_HOOK')?.whatWouldResolve);
   });
 
   it('flags stale quote and blocks shut borrow liquidity on Entry', () => {

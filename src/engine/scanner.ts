@@ -695,6 +695,9 @@ export async function runKaminoScan(deps: {
       hasPermanentDelegate: md.rpc.riskFlags.hasPermanentDelegate,
       hasDefaultFrozenState: md.rpc.riskFlags.hasDefaultFrozenState,
       hasPausable: md.rpc.riskFlags.hasPausable,
+      transferHookProgramId: md.rpc.riskFlags.transferHookProgramId,
+      permanentDelegateAddress: md.rpc.riskFlags.permanentDelegate,
+      isPaused: md.rpc.riskFlags.isPaused,
       cgReportedMintAuthority: md.info?.mint_authority ?? null,
       cgReportedFreezeAuthority: md.info?.freeze_authority ?? null,
       authorityDiscrepancy:

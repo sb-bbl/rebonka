@@ -8,9 +8,10 @@ export const ThresholdsSchema = z.object({
   calibrationNotes: z.string(),
   access: z.object({
     blockOnDefaultFrozen: z.boolean(),
-    blockOnPausable: z.boolean(),
-    blockOnPermanentDelegate: z.boolean(),
-    blockOnTransferHook: z.boolean(),
+    blockOnPaused: z.boolean(),
+    unknownOnActiveTransferHook: z.boolean(),
+    warnOnPausable: z.boolean(),
+    warnOnPermanentDelegate: z.boolean(),
     warnOnFreezeAuthority: z.boolean(),
     warnOnMintAuthority: z.boolean(),
     warnTop10HoldersPct: z.number().min(0).max(100),

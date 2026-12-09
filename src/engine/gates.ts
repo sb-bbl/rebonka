@@ -64,26 +64,49 @@ export function evaluateAccessGate(
       message: 'Token-2022 defaultAccountState is frozen (permissioned transfers).',
     });
   }
-  if (t.blockOnPausable && metrics.hasPausable) {
+  // Access is blocked only by what stops a holder from receiving or moving the token today:
+  // accounts frozen by default, or transfers paused right now. Issuer powers that exist but are
+  // not being exercised (pause authority, permanent delegate) are reported as warnings.
+  if (metrics.hasPausable && metrics.isPaused) {
+    if (t.blockOnPaused) {
+      findings.push({
+        code: 'TOKEN_2022_PAUSED',
+        severity: 'BLOCKED',
+        message: 'Token-2022 pausable extension: transfers are paused on-chain right now.',
+      });
+    }
+  } else if (t.warnOnPausable && metrics.hasPausable) {
     findings.push({
       code: 'TOKEN_2022_PAUSABLE',
-      severity: 'BLOCKED',
-      message: 'Token-2022 mint includes pausable extension.',
+      severity: 'WARN',
+      message: 'Token-2022 pausable extension: the issuer can pause all transfers (not paused now).',
     });
   }
-  if (t.blockOnPermanentDelegate && metrics.hasPermanentDelegate) {
+  if (t.warnOnPermanentDelegate && metrics.permanentDelegateAddress) {
     findings.push({
       code: 'TOKEN_2022_PERMANENT_DELEGATE',
-      severity: 'BLOCKED',
-      message: 'Token-2022 permanentDelegate extension can transfer or burn user tokens.',
+      severity: 'WARN',
+      message: `Token-2022 permanentDelegate (${metrics.permanentDelegateAddress.slice(0, 8)}…) can transfer or burn holder tokens.`,
     });
   }
-  if (t.blockOnTransferHook && metrics.hasTransferHook) {
-    findings.push({
-      code: 'TOKEN_2022_TRANSFER_HOOK',
-      severity: 'BLOCKED',
-      message: 'Token-2022 transferHook executes custom program logic on every transfer.',
-    });
+  if (metrics.hasTransferHook) {
+    if (metrics.transferHookProgramId) {
+      if (t.unknownOnActiveTransferHook) {
+        findings.push({
+          code: 'TOKEN_2022_TRANSFER_HOOK',
+          severity: 'UNKNOWN',
+          message: `Token-2022 transferHook runs program ${metrics.transferHookProgramId.slice(0, 8)}… on every transfer; it may enforce an allowlist.`,
+          whatWouldResolve:
+            'Inspect the hook program or simulate a transfer between two unlisted wallets to confirm transfers are open.',
+        });
+      }
+    } else {
+      findings.push({
+        code: 'TOKEN_2022_TRANSFER_HOOK_INACTIVE',
+        severity: 'PASS',
+        message: 'Token-2022 transferHook extension is present with no program set; transfers run no extra logic.',
+      });
+    }
   }
 
   if (t.warnOnFreezeAuthority && metrics.rpcFreezeAuthority) {
