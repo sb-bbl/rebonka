@@ -1,224 +1,311 @@
-# rebonka
+<h1 align="center">rebonka</h1>
 
-> **Yield tells you why to enter. `rebonka` tells you whether you can exit.**
+<p align="center">
+  <b>Yield tells you why to enter. rebonka tells you whether you can exit.</b><br/>
+  <a href="https://rebonka-preview.fly.dev">Live app</a> ·
+  <a href="https://rebonka-preview.fly.dev/app">Scanner</a> ·
+  <a href="https://rebonka-preview.fly.dev/docs">Technical docs</a> ·
+  <a href="config/thresholds.json">Thresholds</a>
+</p>
 
-An exit-first feasibility agent for Solana long-tail and RWA (Real-World Asset) collateral markets on **Kamino Finance** — built for the **Superteam / CoinGecko Hackathon ("Long Tail: AI Agents with CoinGecko Data")**.
+<p align="center">
+  <a href="https://rebonka-preview.fly.dev"><img src="docs/media/landing.png" alt="rebonka: check the exit before you enter. Three deterministic gates on every Kamino collateral market, with the totals of the last scan." width="820" /></a>
+</p>
 
-**Target user:** *A treasury or vault curator about to loop an RWA on Kamino, deciding size.*
+**rebonka checks every collateral market on Kamino before you put money in it.** For each collateral reserve it runs three fixed gates (Access, Entry, Exit) on live data from CoinGecko API, Kamino, Jupiter and Solana RPC, and returns one verdict: `BLOCKED`, `WATCH` or `HUMAN_REVIEW`. The thresholds live in one versioned file, no number comes from a language model, and every API response behind a verdict is stored with its SHA-256 hash.
 
-*Powered by CoinGecko API.*
+Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by CoinGecko API.*
 
----
+| | |
+|---|---|
+| Repository | https://github.com/sb-bbl/rebonka |
+| Network | Solana mainnet, read only. rebonka sends no transactions |
+| Protocol covered | Kamino Lend: 53 markets, 78 collateral reserves of $100K or more, 65 unique mints |
+| Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
+| Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
+| Tests | [`src/engine/gates.test.ts`](src/engine/gates.test.ts), 12 passing |
+| Live app | https://rebonka-preview.fly.dev |
+| Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
 
-## Why `rebonka` Exists
+## At a glance
 
-Long-tail RWA vaults on Solana can display `$15M–$150M+` of collateral on Kamino while their actual Solana DEX liquidity is a fraction of that size — sometimes `< 0.1%`. Headline APY calculators tell you what a loop earns on paper; they rarely tell you:
+- **What it is.** A scanner that answers one question per Kamino collateral: if you enter at this size, can you get out?
+- **Who uses it.** A vault curator about to loop a real-world asset and deciding the size. A risk desk that needs to know which collateral could be sold today. An agent that needs a yes or no before it builds a transaction.
+- **What it decides.** One verdict per reserve from three gates, with the finding that caused it and what evidence would change it.
+- **What keeps it honest.** Fixed thresholds, pure functions, unit tests, and missing evidence reported as `UNKNOWN` instead of passing.
+- **How to try it.** Open the live app, or run `pnpm scan` and `pnpm ui` with a CoinGecko API key. Steps are in [Try it](#try-it).
+- **What it does not do.** It holds no funds and sends no transactions. The position and price-shock simulators are arithmetic on live figures.
 
-1. **Access:** Can you actually hold/transfer/redeem the asset, or does the mint have an active `freezeAuthority`, `permanentDelegate`, `pausableConfig`, `transferHook`, or off-Solana-only redemption queue?
-2. **Entry:** Is there enough free borrow liquidity (`USDC` / `PYUSD` / `SOL`) right now, or has the market spent nearly half of the last 90 days above 98% utilization?
-3. **Exit:** If you (or a Kamino liquidator) need to unwind `$100K` or `$1M` into `USDC`, what is the live Jupiter price impact — and does DEX slippage exceed Kamino's liquidation bonus?
+## The problem
 
-`rebonka` answers those three questions deterministically across **all 52 Kamino markets (77 collateral reserves >= `$100K`, 64 unique Solana mints)** with SHA-256 provenance receipts for every external API call.
+A real-world-asset vault on Solana can show $15M to $150M of collateral on Kamino while the pools where that token trades hold a small fraction of it. Yield calculators show what a leveraged loop earns. They rarely show three things that decide whether the position can be closed:
 
----
+1. **Access.** Can the token be held and moved, or can the issuer freeze, pause or claw it back?
+2. **Entry.** Is there free liquidity to borrow against it right now?
+3. **Exit.** If you, or a liquidator, must sell $100K of it today, what does the market pay?
 
-## Headline Live Findings
+Two readings from the scan of 10 Dec 2026 show the gap. `nOPAL` had $14.99M of collateral on Kamino and $11.7K on the buy side of its Solana pools: 0.078% coverage, and no route for a $100K sale. `ONyc` had $150.92M of collateral against $2.02M of pool liquidity, and its borrow reserves had $17,180 free in total.
 
-From a live scan of Kamino (`52` markets, `77` collateral reserves, `64` unique mints):
-- **45 `BLOCKED`** · **2 `WATCH`** · **30 `HUMAN_REVIEW`**
-- **24 stale DEX quotes** (`24h vol < $1,000` or last trade `> 12h` ago)
-- **37 reserves where Solana RPC completes the picture:** CoinGecko `/info` returned no value for a mint or freeze authority that live Solana RPC `getMultipleAccounts` (`jsonParsed`) shows active (`FWDI`, `MSTRx`, `PAX Gold`). Where CoinGecko does report the field, it agreed with the chain in every case.
+### Where this comes from
 
-| Asset | Kamino Market | Kamino Collateral | Solana Pools | Exit Coverage | Routing | Key Finding |
-| --- | --- | ---: | ---: | ---: | --- | --- |
-| **`nOPAL`** | Plume Vaults Market | `$14.98M` | `$11.8K` | **0.079%** (`1,344×`) | `BLOCKED` | `$10K` Jupiter sell = `-21%`; `$100K` & `$1M` = `NO_ROUTES_FOUND`. DEX slippage exceeds Kamino's `5%` liquidation bonus; issuer redemption is off-Solana (Nest/Plume, 1–4d). |
-| **`ONyc`** | OnRe Market | `$151.85M` | `$2.69M` | **1.771%** (`68×`) | `WATCH` | 90-day replay: **42/90 days (46.67%)** had `< $100K` free USDC borrow liquidity, `99.86%` peak utilization, `13.88%` peak borrow APY, 3 CG OHLCV wick days (`-2.47%` worst), 32 state-flip alerts. |
-| **`syrupUSDC`** | Maple Market | `$39.58M` | `$5.41M` | **13.664%** (`7.9×`) | `WATCH` | Tight Solana DEX exit (`~0.025%` impact at `$1M`), but direct Maple redemption queue is documented on Ethereum; native Solana redeem unverified (`UNKNOWN` on Access). |
-| **`PST`** | Sentora Huma PST Market | `$19.90M` | `$5.34M` | **26.860%** (`3.9×`) | `HUMAN_REVIEW` | Cleanest RWA contrast: passes Entry & Exit gates with `0` CG OHLCV wick alerts over 90 days. |
+Nothing here is an estimate. Each figure is read from public sources on Solana mainnet and can be reproduced with `pnpm scan`: collateral from Kamino's reserve data, pool liquidity and prices from CoinGecko API, sell routes from Jupiter, and token permissions from the mint account itself.
 
----
+## Words used here
 
-## Architecture & Deterministic Gate Engine
+| Word | Meaning |
+|---|---|
+| Collateral reserve | One asset accepted as collateral in one Kamino market. The unit rebonka scores |
+| Gate | A fixed set of checks that returns `PASS`, `WARN`, `UNKNOWN` or `BLOCKED` |
+| Verdict (`routing`) | The single result per reserve: `BLOCKED`, `WATCH` or `HUMAN_REVIEW` |
+| Exit coverage | Seller-side pool liquidity divided by the collateral locked on Kamino |
+| Seller-side liquidity | The other token in each pool, which is what a seller receives. The collateral token already in the pool is not counted |
+| Stale quote | A pool with under $1,000 of 24-hour volume or no trade in 12 hours. Its price is not treated as a price |
+| Reference price | CoinGecko's on-chain token price, compared with the pool price and Kamino's oracle |
+| Receipt | A stored record of one API call: endpoint, time, HTTP status and SHA-256 of the response |
+| Card (`FeasibilityCard`) | The full result for one reserve: three gates, metrics, findings, receipts and a hash |
 
-Every collateral reserve is evaluated across three deterministic gates configured in [`config/thresholds.json`](config/thresholds.json) and implemented in [`src/engine/gates.ts`](src/engine/gates.ts):
+## What it decides
 
-1. **Gate 1 — Access:** Solana RPC `mintAuthority`, `freezeAuthority` and the live state of Token-2022 extensions. Blocked only by what stops a holder today: `defaultAccountState` frozen, or `pausable` currently paused. Issuer powers that exist but are idle (`permanentDelegate`, pause authority) are warnings; a `transferHook` with a program set is `UNKNOWN` until inspected, and one with no program is noted as inactive. Also holder concentration (`top 10 > 90%`), GeckoTerminal score, and off-Solana issuer redemption clock ([`config/issuer-routes.json`](config/issuer-routes.json)).
-2. **Gate 2 — Entry:** Kamino free borrow liquidity (`< $100K` blocked, `< $1M` warn), borrow utilization (`>= 98%` blocked, `>= 90%` warn), pool vs NAV spread, and stale pool detection (`24h vol < $1,000` or last trade `> 12h`).
-3. **Gate 3 — Exit:** Exit coverage (`< 1%` blocked, `< 25%` warn), live Jupiter sell quotes at `$10K`, `$100K`, and `$1M` (`>= 5%` impact blocked, `>= 1%` warn), effective discount vs NAV, and 90-day CoinGecko OHLCV worst intraday wick (`<= -2%` warn).
+Examples are from the live scan of 10 Dec 2026, 16:57 UTC.
 
-### Strict Routing Rule
+| Asset | Collateral on Kamino | Seller-side pools | Exit coverage | Access · Entry · Exit | Verdict | Deciding finding |
+|---|---:|---:|---:|---|---|---|
+| `nOPAL` | $14.99M | $11.7K | 0.078% | unknown · unknown · blocked | `BLOCKED` | Coverage under 1%, and Jupiter finds no route for $100K |
+| `ONyc` | $150.92M | $2.02M | 1.34% | unknown · blocked · warn | `BLOCKED` | $17,180 free to borrow across the market's reserves |
+| `PST` | $20.68M | $3.71M | 17.95% | warn · warn · warn | `HUMAN_REVIEW` | Nothing blocks it: $611K free to borrow and thin coverage are warnings |
+| `syrupUSDC` | $39.33M | $4.55M | 11.57% | unknown · pass · warn | `WATCH` | Sells cleanly at $100K; redemption on Solana is unverified |
 
-| Gate States | Resulting `routing` |
-| --- | --- |
-| Any gate is `BLOCKED` | `BLOCKED` |
-| `UNKNOWN` on **Access** or **Exit** (none blocked) | `WATCH` |
-| `UNKNOWN` on **Entry** (Access & Exit passing/warning) | `HUMAN_REVIEW` |
-| Only `PASS` / `WARN` across all 3 gates | `HUMAN_REVIEW` |
+Across all 78 reserves: **33 `BLOCKED`, 2 `WATCH`, 43 `HUMAN_REVIEW`**. 37 reserves had a stale quote. For 38 reserves CoinGecko reported no mint or freeze authority and Solana RPC supplied it; where both reported, they agreed in every case.
 
-Every card produces a deterministic SHA-256 `cardHash` and links to SHA-256 hashed provenance receipts for every external API call ([`src/receipts/recorder.ts`](src/receipts/recorder.ts)).
+The 90-day replay of `ONyc` (12 Sep to 10 Dec 2026) shows the same pattern over time: Entry was blocked on 43 of 90 days, utilization peaked at 99.86%, borrow APY peaked at 13.88%, and the pool price dropped more than 2% inside a day on 3 days.
 
----
+## How a verdict is made
 
-## Published Formulas
+```mermaid
+flowchart LR
+  RPC[Solana RPC<br/>mint accounts] --> A
+  CG[CoinGecko API<br/>pools · holders · prices] --> A
+  CG --> E
+  CG --> X
+  K[Kamino API<br/>reserves] --> E
+  K --> X
+  J[Jupiter<br/>sell quote] --> X
+  A[Access] --> V{Verdict}
+  E[Entry] --> V
+  X[Exit] --> V
+  V --> C[Card + receipts<br/>SHA-256]
+```
 
-All numeric outputs are computed by pure deterministic functions in [`src/engine/math.ts`](src/engine/math.ts) and the UI shock simulator:
+1. **Collect.** Read every Kamino market and keep collateral reserves of $100K or more.
+2. **Access.** Read the mint account from Solana RPC: mint and freeze authority, and the live state of Token-2022 extensions. Add holder concentration and CoinGecko's pool score.
+3. **Entry.** Read free liquidity and utilization of the market's borrow reserves, and compare the pool price with the reference price.
+4. **Exit.** Sum seller-side liquidity over the token's Solana pools, divide by the collateral on Kamino, and request a Jupiter quote to sell $100,000.
+5. **Route.** Combine the three gate results with one rule.
 
-- **Max Leverage from LTV:**
-  $$L_{\max} = \frac{1}{1 - \text{maxLTV}}$$
-- **Net Leveraged Loop APY:**
-  $$\text{NetLoopAPY} = L \cdot y - (L - 1) \cdot b$$
-  where $L$ is leverage, $y$ is collateral yield APY (%), and $b$ is borrow APY (%).
-- **Break-Even Borrow Rate** (borrow APY at which net loop APY reaches `0%`):
-  $$b_{\text{be}} = \frac{L \cdot y}{L - 1}$$
-- **Loop Capacity (Max Initial Equity USD):**
-  $$\text{Equity}_{\max} = \frac{\text{AvailableBorrowUSD}}{L - 1}$$
-- **Exit Coverage (%):**
-  $$\text{ExitCoverage} = \frac{\text{SolanaPoolReservesUSD}}{\text{KaminoCollateralUSD}} \times 100$$
-- **Price Shock LTV** (accounts for **both** collateral shock and borrowed-asset shock via `primaryBorrowSymbol`, so same-asset SOL-on-SOL LST markets are not falsely liquidated during a SOL drop; fiat stables anchor at `0%`):
-  $$\text{ShockedLTV} = \text{StartLTV} \times \frac{1 + \text{BorrowShock}/100}{1 + \text{CollateralShock}/100}$$
+| Gate results | Verdict |
+|---|---|
+| Any gate `BLOCKED` | `BLOCKED` |
+| `UNKNOWN` on Access or Exit, none blocked | `WATCH` |
+| Everything else | `HUMAN_REVIEW` |
 
----
+No reserve is ever marked safe. The best result is `HUMAN_REVIEW`: nothing blocks it, a person decides.
 
-## Guardrails & Honest Uncertainty
+## Guardrails
 
-- **Zero LLM-invented numbers:** All metrics, gate verdicts, routing outcomes, and replay alerts come strictly from deterministic TypeScript code and logged API receipts. An LLM may only ever generate optional narrative memos — never numbers or gate overrides.
-- **Honest `UNKNOWN` states:** Missing or unverified data (such as unverified native Solana issuer redemption or unfetched deep Jupiter quotes) never defaults to `PASS`; it emits `UNKNOWN` with an explicit `whatWouldResolve` explanation.
-- **Solana RPC is the authority source of truth:** CoinGecko `/info` does not always carry mint/freeze authorities. `rebonka` always reads them from Solana RPC `getMultipleAccounts` (`jsonParsed`), notes when CoinGecko has no value, and raises a discrepancy only when the two sources contradict each other.
-- **Stale / Dead pool awareness:** Pools with `< $1,000` 24h volume or trades older than `12h` are explicitly flagged as stale rather than treated as healthy spot prices.
-- **No-lookahead 90-day replay:** Daily state evaluations (`PASS` / `WARN` / `BLOCKED`) and state-flip alerts in [`src/engine/replay.ts`](src/engine/replay.ts) use only information available on or before day $t$.
+| Layer | Limit | Value |
+|---|---|---|
+| Access | Token-2022 accounts frozen by default, or transfers paused now | Blocked |
+| Access | Pause authority, permanent delegate, mint or freeze authority present | Warning |
+| Access | Transfer hook with a program set | Unknown until inspected |
+| Access | Top 10 holders above 90%, or CoinGecko pool score under 50 | Warning |
+| Entry | Free borrow liquidity | Blocked under $100K, warning under $1M |
+| Entry | Borrow utilization | Blocked at 98%, warning at 90% |
+| Entry | Pool price against reference price | Blocked at 3%, warning at 0.5%. Unknown if the pool is stale |
+| Exit | Exit coverage | Blocked under 1%, warning under 25% |
+| Exit | Price impact of the sell quote | Blocked at 5%, warning at 1% |
+| Exit | Sale price against reference price | Blocked at −5%, warning at −1% |
+| Exit | No sell quote obtained | Unknown, never a pass |
+| Code | Numbers and verdicts | Pure TypeScript functions. No language model produces or changes one |
+| Code | Missing evidence | `UNKNOWN`, with a `whatWouldResolve` note |
+| Server | Endpoints that trigger live API calls | 8 per IP every 10 minutes |
 
----
+All values are read from [`config/thresholds.json`](config/thresholds.json). Fiat-backed stablecoins are exempt from the coverage check, since they redeem with the issuer.
 
-## How CoinGecko API Is Used
+## The record
 
-`rebonka` uses the **CoinGecko Pro + Onchain API** (`https://pro-api.coingecko.com/api/v3`, `x-cg-pro-api-key`) via [`src/clients/coingecko.ts`](src/clients/coingecko.ts) as its cross-venue Solana liquidity, holder, and historical market data backbone:
+Every scan writes one card per reserve to `out/cards/` and one receipt per API call to `receipts/`.
 
-| Endpoint | Role in `rebonka` |
-| --- | --- |
-| `GET /onchain/networks/solana/tokens/{mint}/info` | Token metadata, logos, GeckoTerminal score, holder counts, authority fields (cross-checked against Solana RPC) |
-| `GET /onchain/networks/solana/tokens/{mint}/top_holders` | Top-10 holder concentration checks for Access gate |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` | Full Solana DEX pool discovery, reserves (`Exit Coverage`), 24h volume & tx activity |
-| `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` | 90-day OHLCV candles for worst intraday wick detection & 90-day historical replay overlay |
-| `GET /onchain/networks/solana/pools/{pool}/trades` | Last-trade timestamp & recency check for stale-quote detection |
-| `GET /onchain/simple/networks/solana/token_price/{mints}` | Live on-chain spot prices for pool vs Kamino oracle/NAV comparison |
-| `GET /simple/price` & `GET /global` | Market regime context (`SOL`, `BTC`, global crypto market cap & 24h change) |
-| `GET /onchain/pools/megafilter` | Discovery of emerging Solana long-tail pools (used by upcoming autonomous watcher) |
+| Record | Fields | Where to read it |
+|---|---|---|
+| Card | `asset`, `routing`, `gates` (status, metrics, findings), `receipts`, `generatedAt`, `cardHash` | `GET /api/cards/:cardId`, or the drawer in the scanner |
+| Finding | `code`, `severity`, `message`, and `whatWouldResolve` when unknown | Inside each gate of a card |
+| Receipt | `source`, `endpoint`, `method`, `fetchedAt`, `httpStatus`, `sha256` | `GET /api/receipts/:id`, or the links in the drawer |
 
-Every response is recorded with a SHA-256 hash and attributed with `"Powered by CoinGecko API"` in the UI and API responses.
+The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them.
 
----
+## What the hackathon asks and where it is
 
-## How Solana Is Used
+| Criterion | Where it is met |
+|---|---|
+| Useful to a real user | A curator sizing a loop gets a verdict per collateral with the reason. See [What it decides](#what-it-decides) |
+| CoinGecko API doing real work | Seven endpoints feed the three gates. Table below, client in [`src/clients/coingecko.ts`](src/clients/coingecko.ts) |
+| Runs from the README | [Run it locally](#run-it-locally): four commands and one key |
+| Solana integration | Mint accounts over Solana RPC, Kamino Lend reserves, Jupiter routes, Solana pools. See [`src/clients/`](src/clients) |
+| Design and demo | Landing at `/`, scanner at `/app`, docs at `/docs`. See [Try it](#try-it) |
+| Numbers traceable to data | Each card lists the receipts of the calls behind it, with SHA-256 |
+| Attribution | "Powered by CoinGecko API" in the app, the API responses and this file |
 
-- **Kamino Finance API (`https://api.kamino.finance`):** Scans all `52` lending markets, reserve parameters (`maxLtv`, `liquidationThreshold`, `maxLiquidationBonus`, collateral supply, borrow liquidity/utilization), and pulls latest + 90-day `metrics/history` for live collateral yields and historical liquidity replay.
-- **Solana RPC (`getMultipleAccounts`, `jsonParsed`):** Direct on-chain verification of SPL Token & Token-2022 mint accounts (`mintAuthority`, `freezeAuthority`, `defaultAccountState`, `permanentDelegate`, `pausableConfig`, `transferHook`).
-- **Jupiter Quote API (`https://lite-api.jup.ag/swap/v1/quote`):** Executable exit slippage probes selling collateral into `USDC` at `$10K`, `$100K`, and `$1M` sizes.
+### CoinGecko API endpoints in use
 
----
+| Endpoint | Feeds |
+|---|---|
+| `/onchain/networks/solana/tokens/{mint}/info` | Access: holders, top-10 share, pool score, authority fields compared with Solana RPC |
+| `/onchain/networks/solana/tokens/{mint}/pools` | Exit: every Solana pool of the token, up to 100. Entry: 24-hour volume |
+| `/onchain/networks/solana/pools/multi/{pools}` with `include_composition=true` | Exit: the exact seller side of the 10 largest pools |
+| `/onchain/networks/solana/pools/{pool}/trades` | Entry: time of the last trade, for the stale check |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Exit and replay: worst one-day drop over 90 days |
+| `/onchain/simple/networks/solana/token_price/{mints}` | Entry: reference price at full precision |
+| `/simple/price` and `/global` | Market context shown beside the scan |
 
-## Interactive Web UI
+## Architecture
 
-Built as a zero-bundler single-file app ([`web/index.html`](web/index.html)) served by a zero-dependency Node.js HTTP server ([`src/server/ui-server.ts`](src/server/ui-server.ts)):
+```mermaid
+flowchart LR
+  subgraph S[Sources]
+    direction TB
+    CG[CoinGecko API]
+    K[Kamino API]
+    J[Jupiter]
+    R[Solana RPC]
+  end
+  S --> CL[Clients<br/>receipt per call]
+  CL --> EN[Engine<br/>scanner + gates]
+  EN --> OUT[Cards<br/>leaderboard]
+  OUT --> SRV[Server]
+  SRV --> WEB[Pages]
+  SRV --> API[JSON API]
+```
 
-- **Markets Explorer:** 4 featured RWA case-study cards (`nOPAL`, `syrupUSDC`, `ONyc`, `PST`) + full 77-market Kamino leaderboard with 100% real token logos, multi-select filters (`Status`, `Categories`, `Token Type`, `Hide stale`), and a **Global Market Shock Simulator** (`SOL & LSTs`, `BTC`, `RWA & Credit`, `JLP, Equities & Alts`) showing liquidation impact across all 77 markets while preserving same-asset SOL-on-SOL positions.
-- **Inspector Drawer:** Click any market to inspect exact-dollar **Position & Risk Simulator** (monthly/yearly profit, safe max deposit, break-even borrow, liquidation buffer), per-asset **Impact Simulator (Price Shock)** with `90d Wick` preset and DEX self-exit feasibility, all 3 deterministic gates, live Jupiter exit quote chips (auto-enriched on demand via `POST /api/cards/:cardId/deep`), and clickable JSON provenance receipts.
-- **Multi-Asset 90-Day Replay:** Preset pills (`ONyc`, `syrupUSDC`, `nOPAL`, `PST`, `JLP`) plus an `Any Kamino Market` selector for all 77 markets, combining Kamino 90-day borrow liquidity & utilization history with CoinGecko OHLCV intraday wick markers and a chronological state-flip alert timeline.
+| Path | Contents |
+|---|---|
+| [`config/thresholds.json`](config/thresholds.json) | Every threshold of the three gates |
+| [`config/issuer-routes.json`](config/issuer-routes.json) | Issuer redemption notes per asset, maintained by hand |
+| [`src/clients/`](src/clients) | Typed clients: `coingecko`, `kamino`, `jupiter`, `solana-rpc` |
+| [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, and the gate tests |
+| [`src/receipts/`](src/receipts) | Receipt recorder |
+| [`src/cli/`](src/cli) | `scan` and `replay` commands |
+| [`src/server/ui-server.ts`](src/server/ui-server.ts) | HTTP server with no dependencies: pages, JSON API, rate limit |
+| [`web/`](web) | `landing.html`, `index.html` (scanner), `docs.html`. Plain HTML, no build step |
 
----
+## Try it
 
-## Quickstart
+1. Open the [live app](https://rebonka-preview.fly.dev). The ribbon under the headline shows the totals of the last scan.
+2. Scroll through **How it works** to see which source feeds which gate.
+3. Click **Open the scanner**. Find `nOPAL`: coverage 0.078%, blocked on Exit.
+4. Open `ONyc`. The drawer shows the three gates, the finding that blocks Entry, and the sell quote for $100K.
+5. In the same drawer, open a receipt link. It shows the endpoint, the time and the hash of the response.
+6. Open the 90-day replay for `ONyc` to see the days on which Entry was blocked.
 
-### Prerequisites
+<p align="center">
+  <img src="docs/media/scanner.png" alt="The scanner: four featured assets and the table of 78 Kamino collateral reserves with verdict, collateral, exit pools and exit coverage." width="820" />
+</p>
 
-- **Node.js `>= 22`**
-- **`pnpm@10.22.0`** (`corepack enable && corepack prepare pnpm@10.22.0 --activate`)
-- A **CoinGecko Pro API key** (for live scans, deep probes, and fresh replays)
+<p align="center">
+  <img src="docs/media/card.jpg" alt="The ONyc card: blocked, with $150.92M of collateral, $2.02M of exit pools, 1.34% coverage, the three gates and the sell test for $100K." width="820" />
+</p>
 
-### Installation & Setup
+| Screen | Address | What it is for |
+|---|---|---|
+| Landing | `/` | What rebonka checks, with the totals of the last scan |
+| Scanner | `/app` | All reserves, filters, the card drawer, the simulators and the 90-day replay |
+| Technical docs | `/docs` | Verdict rule, thresholds, definitions, endpoints, commands |
+| Leaderboard JSON | `/api/leaderboard` | The scan as data |
+| Card JSON | `/api/cards/:cardId` | One card with gates, metrics and receipts |
+| Live refresh | `POST /api/cards/:cardId/deep` | Sell quotes at $10K, $100K and $1M plus 90-day candles for one card |
+| Replay JSON | `/api/replay?cardId=...` | 90 days of Entry and Exit states for one reserve |
+| Chains JSON | `/api/chains` | Two-step loops that chain two Kamino markets |
+| Receipt JSON | `/api/receipts/:id` | One stored API call |
+| Health | `/healthz` | `{"ok":true,"service":"rebonka"}` |
+
+## Walkthrough
+
+| # | Time | On screen | What to say |
+|---|---|---|---|
+| 1 | 0:00 | Landing headline | Yield tells you why to enter. This tells you whether you can exit |
+| 2 | 0:15 | Ribbon with totals | 78 collateral reserves on Kamino, 33 blocked today |
+| 3 | 0:30 | How it works, five steps | Four sources, three gates, one verdict. No model writes a number |
+| 4 | 1:00 | Scanner, `nOPAL` row | $15M of collateral, $11.7K to sell into. No route for $100K |
+| 5 | 1:25 | `ONyc` drawer | $151M of collateral, $17K free to borrow. Entry is blocked |
+| 6 | 1:50 | `ONyc` 90-day replay | Blocked on 43 of the last 90 days |
+| 7 | 2:15 | A receipt | Every figure points to a stored API response and its hash |
+| 8 | 2:35 | Docs, thresholds table | The rules are one file. Change a threshold and the scan changes |
+
+## Run it locally
+
+Needs Node.js 22 or later, pnpm 10 and a CoinGecko API key.
 
 ```bash
-pnpm install
-cp .env.example .env
-# Edit .env and set COINGECKO_API_KEY=...
+pnpm install                 # install dependencies
+cp .env.example .env         # then set COINGECKO_API_KEY in .env
+pnpm scan                    # scan every Kamino market; writes out/ and receipts/
+pnpm ui                      # serve the app at http://localhost:3000
 ```
-
-> **Security note:** Never commit `.env` or any API keys. `.env`, `receipts/`, and `out/` are gitignored.
-
-### Commands
 
 ```bash
-# Verify types, unit tests, and production build
-pnpm typecheck
-pnpm test
-pnpm build
-
-# Data pipelines (requires COINGECKO_API_KEY)
-pnpm scan                          # Scan all 52 Kamino markets with one Jupiter sell quote per asset -> out/leaderboard.json + out/cards/
-pnpm scan --no-jupiter             # Faster scan without quotes; Exit reports UNKNOWN where depth is unverified
-pnpm card -- --symbol ONyc         # Deep probe (Jupiter $10K/$100K/$1M + 90d CG OHLCV) for one asset
-pnpm replay                        # Run 90-day replay for ONyc
-pnpm replay -- --symbol syrupUSDC  # Run 90-day replay for any Kamino symbol
-pnpm probe                         # Run Day-1 multi-source verification probe
-
-# Launch Web UI
-pnpm ui                            # Dev server (http://0.0.0.0:3000)
-pnpm start                         # Production server from compiled dist/
+pnpm typecheck                       # TypeScript, strict
+pnpm test                            # gate tests
+pnpm scan --no-jupiter               # faster scan; Exit reports UNKNOWN without a quote
+pnpm card -- --symbol ONyc           # one asset with quotes at $10K, $100K and $1M
+pnpm replay -- --symbol syrupUSDC    # 90-day replay for one asset
+pnpm build && pnpm start             # compiled server
 ```
 
-Optional HTTP Basic Auth for private previews: set `UI_AUTH_USER` and `UI_AUTH_PASS` in the environment (uses constant-time `timingSafeEqual`; automatically disabled when unset for local development; `/healthz` always remains open).
+| Variable | Use |
+|---|---|
+| `COINGECKO_API_KEY` | Required for scans, live refreshes and replays |
+| `COINGECKO_BASE_URL` | Defaults to the Pro API |
+| `SOLANA_RPC_URL` | Defaults to the public mainnet endpoint |
+| `KAMINO_API_BASE_URL`, `JUPITER_API_BASE_URL`, `JUPITER_API_KEY` | Optional overrides |
+| `UI_AUTH_USER`, `UI_AUTH_PASS` | Optional Basic Auth for a private deployment. `/healthz` stays open |
 
-### HTTP API Endpoints
+`.env`, `out/` and `receipts/` are ignored by git.
 
-| Method & Path | Description |
-| --- | --- |
-| `GET /healthz` | Healthcheck (`{"ok":true,"service":"rebonka"}`) |
-| `GET /` | Interactive Web UI |
-| `GET /api/leaderboard` | 77-market leaderboard JSON with token `imageUrl`s |
-| `GET /api/cards/:cardId` | Detailed `FeasibilityCard` with gates, math, Jupiter quotes, receipts |
-| `POST /api/cards/:cardId/deep` | Live deep refresh (Jupiter quotes + CoinGecko OHLCV); persists to `out/` |
-| `GET /api/replay?cardId=...` | 90-day historical replay (served from cache or computed live) |
-| `GET /api/chains` | 2-hop cross-market chain engine (`Matryoshka` API) |
-| `GET /api/receipts/:id` | Provenance receipt JSON (SHA-256 hash, timestamp, source endpoint) |
+## What is real and what is simulated
 
----
+| Real | Simulated or estimated |
+|---|---|
+| Every market, reserve, price, pool, holder figure and quote is read live from mainnet sources | Position simulator: profit, safe deposit and break-even borrow rate are formulas on live figures |
+| Mint and freeze authorities and Token-2022 state come from the chain | Price-shock simulator: applies a chosen drop to live loan-to-value figures |
+| Sell quotes are Jupiter's executable routes at the stated size | No swap, deposit or borrow is sent |
+| Seller-side liquidity of the 10 largest pools per asset is exact | Pools beyond the 10 largest are counted at half their total value |
+| The 90-day replay uses Kamino's daily history and CoinGecko daily candles | Issuer redemption notes come from a hand-maintained file and mark Solana redemption as unverified |
 
-## Repository Structure
+## Formulas
 
-```text
-.
-├── config/
-│   ├── thresholds.json         # Versioned Access / Entry / Exit / Routing thresholds
-│   └── issuer-routes.json      # Off-Solana issuer redemption clocks (Maple, Nest/Plume, OnRe)
-├── src/
-│   ├── clients/                # Typed API clients: coingecko, kamino, jupiter, solana-rpc
-│   ├── config/                 # Environment and threshold loaders
-│   ├── receipts/               # Immutable SHA-256 receipt recorder
-│   ├── engine/                 # math.ts, gates.ts, gates.test.ts, scanner.ts, replay.ts, chains.ts
-│   ├── cli/                    # scan.ts, replay.ts
-│   └── server/                 # ui-server.ts (zero-dependency HTTP server + optional Basic Auth)
-├── web/
-│   └── index.html              # Single-file frontend (Dark Botanical Theme)
-├── Dockerfile                  # Production container (pins pnpm@10.22.0)
-├── fly.toml                    # Fly.io deployment config
-└── AGENTS.md                   # Contributor & AI coding agent instructions
-```
+Implemented in [`src/engine/math.ts`](src/engine/math.ts); the shock formula runs in the scanner page.
 
----
+| Figure | Formula |
+|---|---|
+| Exit coverage | seller-side pool liquidity ÷ collateral on Kamino × 100 |
+| Maximum leverage | 1 ÷ (1 − max LTV) |
+| Net loop APY | L × collateral yield − (L − 1) × borrow APY |
+| Break-even borrow rate | L × collateral yield ÷ (L − 1) |
+| Largest starting equity | free borrow liquidity ÷ (L − 1) |
+| LTV after a shock | starting LTV × (1 + borrow shock) ÷ (1 + collateral shock) |
 
-## Roadmap
+## What comes next
 
-- **Stage 1 — Data & Provenance Backbone:** CoinGecko Pro Onchain, Kamino, Jupiter, Solana RPC clients + SHA-256 receipt recorder. *(Complete)*
-- **Stage 2 — Deterministic Engine, 90d Replay & Interactive UI:** 3-gate evaluator, 52-market/77-reserve scanner, multi-asset 90-day replay, Backyard Dark Botanical UI, global & per-asset Price Shock Simulators, Fly.io deployment. *(Complete)*
-- **Stage 3 — Autonomous Agent & Solana Action Layer:**
-  - MCP server exposing `preflight(asset, size)` with `Expected Gain > Friction` check + official CoinGecko MCP setup.
-  - Autonomous watcher (`pnpm watch`) polling Kamino + CoinGecko Megafilter for state-flip alerts.
-  - Real Kamino Lend `deposit + borrow` transaction simulation via `@kamino-finance/klend-sdk` + Solana RPC `simulateTransaction` (zero funds spent).
-- **Stage 4 — Hackathon Packaging:** Public demo deployment, screenshots/GIFs, and 3-minute walkthrough video.
+- A watcher that rescans on a schedule and alerts when a reserve changes verdict.
+- A `preflight(asset, size)` tool over MCP, so an agent can ask for the verdict before it builds a transaction.
+- Simulation of a Kamino deposit and borrow with Solana's `simulateTransaction`, with no funds spent.
+- Exact seller-side liquidity for every pool, and reading of transfer-hook programs.
 
----
+## Stack
 
-## Attribution & Disclaimer
+Node.js · TypeScript (strict, ESM) · pnpm · tsx · `node:test` · zod · plain HTML, CSS and canvas for the pages · Fly.io.
 
-- Market, DEX pool, holder, trade, and OHLCV data: **Powered by CoinGecko API** (CoinGecko Pro + Onchain API).
-- Lending market data & history: **Kamino Finance API**; exit routing quotes: **Jupiter Quote API**; on-chain authority verification: **Solana RPC**.
-- `rebonka` is a feasibility and risk-engineering tool for informational purposes only and does not constitute financial advice.
+## Attribution and disclaimer
+
+Market, pool, holder, trade and candle data: **Powered by CoinGecko API**. Lending data: Kamino Finance API. Sell routes: Jupiter. Token accounts: Solana RPC.
+
+rebonka is an information tool. Nothing in it is financial advice. Released under the [MIT license](LICENSE).

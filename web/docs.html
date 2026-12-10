@@ -163,8 +163,7 @@
     <div>
       <div class="tbl-wrap"><table>
         <tr><th>Endpoint</th><th>Feeds</th></tr>
-        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/info</td><td>Access: holders, concentration, score</td></tr>
-        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/top_holders</td><td>Access: top holders</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/info</td><td>Access: holders, top-10 share, score, authority fields</td></tr>
         <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/pools</td><td>Exit: paginated pool discovery, volume. Entry: pool price</td></tr>
         <tr><td class="mono">/onchain/networks/solana/pools/multi/{pools}?include_composition=true</td><td>Exit: exact seller-side (counterparty token) pool liquidity</td></tr>
         <tr><td class="mono">/onchain/networks/solana/pools/{pool}/trades</td><td>Entry: last trade time for the stale check</td></tr>
