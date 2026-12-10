@@ -7,7 +7,7 @@
   <title>rebonka · Kamino Exit Feasibility</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
   <style>
     /* ==================== BACKYARD FINANCE — DARK BOTANICAL THEME ==================== */
     :root {
@@ -94,22 +94,17 @@
       header { grid-template-columns: 1fr; justify-items: start; }
     }
 
+    /* Wordmark: same as the landing page and docs. */
     .brand-pill {
       justify-self: start;
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 13px 6px 8px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      font-size: 13px; font-weight: 500; color: var(--text);
+      display: inline-flex; align-items: center;
+      padding: 6px 0;
+      font: 800 17px/1 "Archivo", "Arial Narrow", sans-serif;
+      font-stretch: 88%; letter-spacing: -0.01em;
+      color: var(--text); text-decoration: none;
+      transition: color 0.15s;
     }
-    .brand-dot {
-      width: 22px; height: 22px; border-radius: 50%;
-      background: var(--sage-deep); border: 1px solid rgba(103, 179, 119, 0.4);
-      color: var(--sage);
-      display: inline-flex; align-items: center; justify-content: center;
-      font-family: var(--serif); font-weight: 600; font-size: 13px;
-    }
+    .brand-pill:hover { color: var(--sage); }
 
     .top-nav {
       display: inline-flex; align-items: center; gap: 26px;
@@ -704,10 +699,7 @@
 
   <!-- FLOATING BACKYARD-STYLE HEADER -->
   <header>
-    <div class="brand-pill">
-      <span class="brand-dot">r</span>
-      <span>rebonka.finance</span>
-    </div>
+    <a class="brand-pill" href="/landing" title="Back to the home page">rebonka</a>
 
     <nav class="top-nav" role="tablist">
       <button type="button" class="active" data-section="markets">Markets</button>

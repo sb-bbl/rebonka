@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rebonka — check the exit before you enter</title>
+  <meta name="description" content="Exit-first feasibility checks for Kamino collateral markets on Solana. Three deterministic gates: Access, Entry, Exit." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Tokens. Colours mirror the app (web/index.html); spacing is a Fibonacci scale. ── */
+    :root {
+      --canvas: #0c0e0d;
+      --surface: #131614;
+      --surface-alt: #101311;
+      --line: rgba(226, 236, 228, 0.09);
+      --line-strong: rgba(226, 236, 228, 0.18);
+      --ink: #eef1ec;
+      --ink-muted: #8a948c;
+      --ink-dim: #5d665f;
+      --accent: #67b377;
+      --accent-ink: #0c0e0d;
+      --blocked: #d46a6a;
+      --watch: #b09ee8;
+      --display: "Archivo", "Arial Narrow", sans-serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --s1: 4px; --s2: 8px; --s3: 12px; --s4: 20px; --s5: 32px; --s6: 52px; --s7: 84px; --s8: 136px;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --page: min(1180px, 100% - 2 * var(--s4));
+    }
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* ── Top bar ── */
+    .bar { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: var(--s3) max(var(--s4), calc((100% - 1180px) / 2)); border-bottom: 1px solid transparent; transition: background 300ms var(--ease), border-color 300ms var(--ease); }
+    .bar.solid { background: rgba(12, 14, 13, 0.9); backdrop-filter: blur(10px); border-bottom-color: var(--line); }
+    .brand { font: 800 17px/1 var(--display); font-stretch: 88%; letter-spacing: -0.01em; }
+    .bar nav { display: flex; align-items: center; gap: var(--s4); font-size: 13px; color: var(--ink-muted); }
+    .bar nav a:hover { color: var(--ink); }
+    .cta { display: inline-flex; align-items: center; gap: var(--s2); background: var(--accent); color: var(--accent-ink); font: 600 14px/1 var(--sans); padding: 14px 20px; border-radius: 8px; min-height: 44px; transition: transform 160ms var(--ease); }
+    .cta:hover { transform: translateY(-1px); }
+    .cta.small { padding: 9px 14px; min-height: 34px; font-size: 13px; }
+
+    /* ── Hero: fixed cover that the page slides over ── */
+    .hero { position: fixed; inset: 0; height: 100svh; overflow: hidden; }
+    .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(12,14,13,0.86) 0%, rgba(12,14,13,0.55) 42%, rgba(12,14,13,0) 70%), linear-gradient(0deg, rgba(12,14,13,0.9) 0%, rgba(12,14,13,0) 34%); }
+    .hero-copy { position: absolute; left: max(var(--s4), calc((100% - 1180px) / 2)); bottom: calc(var(--s7) + var(--s4)); max-width: 62%; }
+    .hero h1 { margin: 0; font: 900 clamp(40px, min(8.6vw, 15.5svh), 132px)/0.9 var(--display); font-stretch: 78%; letter-spacing: -0.035em; text-transform: uppercase; }
+    .hero h1 span { display: block; white-space: nowrap; }
+    .hero h1 .soft { color: var(--ink-muted); }
+      @media (max-width: 760px) { .hero h1 span { white-space: normal; } }
+    .hero p { margin: var(--s4) 0 var(--s5); max-width: 46ch; font-size: 17px; color: var(--ink-muted); }
+    .hero p b { color: var(--ink); font-weight: 500; }
+    .gate-tag { position: absolute; font: 500 11px/1.3 var(--mono); color: var(--ink-dim); letter-spacing: 0.04em; text-transform: uppercase; pointer-events: none; }
+
+    .ribbon { position: absolute; inset: auto 0 0 0; display: flex; gap: var(--s6); align-items: baseline; padding: var(--s4) max(var(--s4), calc((100% - 1180px) / 2)); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-muted); overflow-x: auto; white-space: nowrap; }
+    .ribbon b { font: 500 20px/1 var(--mono); color: var(--ink); margin-right: var(--s2); }
+    .ribbon .b-blocked b { color: var(--blocked); }
+    .ribbon .b-watch b { color: var(--watch); }
+    .ribbon .b-review b { color: var(--accent); }
+    .ribbon .src { margin-left: auto; color: var(--ink-dim); }
+
+    /* ── Page that covers the hero ── */
+    .page { position: relative; z-index: 10; margin-top: 100svh; background: var(--canvas); border-radius: 28px 28px 0 0; box-shadow: 0 -30px 80px rgba(0, 0, 0, 0.65); border-top: 1px solid var(--line-strong); }
+    section { width: var(--page); margin: 0 auto; padding: var(--s8) 0 var(--s7); }
+    .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); margin: 0 0 var(--s4); }
+    h2 { margin: 0 0 var(--s6); font: 800 clamp(30px, 4.2vw, 52px)/1 var(--display); font-stretch: 84%; letter-spacing: -0.025em; }
+
+    /* ── Flow diagram ── */
+    .flow { border-top: 1px solid var(--line); }
+    .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
+    .tab { position: relative; background: none; border: 0; color: var(--ink-dim); text-align: left; padding: var(--s4) var(--s3) var(--s4) 0; font: 500 13px/1.3 var(--sans); cursor: pointer; min-height: 44px; transition: color 200ms var(--ease); }
+    .tab i { font: 500 11px/1 var(--mono); font-style: normal; display: block; margin-bottom: 6px; color: var(--ink-dim); }
+    .tab.on { color: var(--ink); }
+    .tab .prog { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: var(--accent); }
+    .stage-wrap { overflow-x: auto; }
+    .stage { display: block; width: 100%; max-width: 940px; min-width: 720px; height: auto; margin: var(--s5) auto 0; }
+    .stage .edge { fill: none; stroke: var(--line-strong); stroke-width: 1; transition: stroke 300ms var(--ease), stroke-width 300ms var(--ease); }
+    .stage .edge.on { stroke: var(--accent); stroke-width: 1.5; }
+    .stage .node rect { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; transition: stroke 300ms var(--ease), fill 300ms var(--ease); }
+    .stage .node text { fill: var(--ink-muted); font: 500 14px var(--sans); transition: fill 300ms var(--ease); }
+    .stage .node .sub { fill: var(--ink-dim); font: 400 11px var(--mono); }
+    .stage .node.on rect { stroke: var(--accent); fill: #16201a; }
+    .stage .node.on text { fill: var(--ink); }
+    .stage .node.gate text { font: 700 17px var(--display); }
+    .stage .pill rect { fill: var(--canvas); stroke: var(--accent); stroke-width: 1; }
+    .stage .pill text { fill: var(--accent); font: 500 11px var(--mono); }
+    /* Pinned on wide screens: the section holds the viewport while scrolling walks steps 01 to 05. */
+    @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+      .pin { height: calc(100svh + 4 * 62svh); }
+      .pin-in { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; padding: 76px 0 var(--s4); }
+      .pin-in h2 { font-size: clamp(26px, min(4.2vw, 6svh), 52px); margin-bottom: var(--s4); }
+      .pin-in .eyebrow { margin-bottom: var(--s3); }
+      .pin-in .flow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .pin-in .tab { padding: var(--s3) var(--s3) var(--s3) 0; }
+      .pin-in .stage-wrap { flex: 1; min-height: 0; overflow: hidden; }
+      .pin-in .stage { height: 100%; max-width: none; min-width: 0; margin: var(--s3) auto 0; }
+      /* Fixed caption height (three lines) so the diagram keeps one size on every step. */
+      .pin-in .caption { height: 4.65em; min-height: 0; margin-top: var(--s3); max-width: none; width: min(74ch, 100% - 200px); overflow: hidden; }
+    }
+    /* Scroll cue: bottom right of the pinned section; a click moves to the next step. */
+    .scroll-cue { display: none; }
+    @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+      .scroll-cue { position: absolute; right: 0; bottom: var(--s4); display: inline-flex; align-items: center; gap: var(--s3); background: none; border: 0; padding: var(--s2) 0 var(--s2) var(--s3); min-height: 44px; cursor: pointer; color: var(--ink-muted); font: 500 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; transition: color 160ms var(--ease); }
+      .scroll-cue:hover { color: var(--ink); }
+      .scroll-cue b { font-weight: 500; color: var(--ink); margin-left: var(--s2); letter-spacing: 0; }
+      .cue-mouse { width: 24px; height: 38px; border: 1.5px solid var(--accent); border-radius: 12px; position: relative; display: block; }
+      .cue-mouse i { position: absolute; left: 50%; top: 7px; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); animation: cue 1.5s var(--ease) infinite; }
+    }
+    @keyframes cue { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(13px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
+    .caption { margin: var(--s4) 0 0; min-height: 3.2em; max-width: 70ch; color: var(--ink-muted); font-size: 15px; }
+
+    /* ── Keywords: a band that reads differently from the block above ── */
+    .band { background: var(--surface-alt); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .band section { padding: var(--s7) 0; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .key { display: block; padding: 0 var(--s4) 0 var(--s4); border-left: 1px solid var(--line-strong); }
+    .key b { display: block; font: 500 13px/1.2 var(--mono); color: var(--accent); margin-bottom: var(--s3); }
+    .key span { display: block; color: var(--ink-muted); font-size: 14px; }
+    .key em { display: inline-block; margin-top: var(--s3); font: 500 11px/1 var(--mono); font-style: normal; color: var(--ink-dim); transition: color 160ms var(--ease), transform 160ms var(--ease); }
+    .key:hover em { color: var(--ink); transform: translateX(3px); }
+
+    /* ── Roles: large typographic list ── */
+    .roles { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+    .roles li { display: grid; grid-template-columns: minmax(0, 38%) 1fr; gap: var(--s5); align-items: baseline; padding: var(--s5) 0; border-bottom: 1px solid var(--line); }
+    .roles b { font: 800 clamp(24px, 3.2vw, 40px)/1 var(--display); font-stretch: 84%; letter-spacing: -0.02em; }
+    .roles span { color: var(--ink-muted); font-size: 16px; }
+
+    footer { width: var(--page); margin: 0 auto; padding: var(--s7) 0 var(--s6); display: flex; flex-wrap: wrap; gap: var(--s5); align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
+    footer .links { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; font-size: 13px; color: var(--ink-muted); }
+    footer .links a:hover { color: var(--ink); }
+    .ghost { border: 1px solid var(--line-strong); padding: 13px 18px; border-radius: 8px; font: 500 14px/1 var(--sans); color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
+    .ghost:hover { border-color: var(--ink-muted); }
+
+    @media (max-width: 760px) {
+      .bar nav a.hide-m { display: none; }
+      .hero-copy { max-width: none; right: var(--s4); }
+      .hero p { font-size: 15px; }
+      .hero-scrim { background: linear-gradient(0deg, rgba(12,14,13,0.95) 0%, rgba(12,14,13,0.7) 55%, rgba(12,14,13,0.15) 100%); }
+      .ribbon { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: var(--s3) var(--s4); overflow: visible; white-space: normal; padding-top: var(--s3); padding-bottom: var(--s3); }
+      .ribbon > span { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; }
+      .ribbon > span:nth-child(-n+2) { grid-column: span 1; }
+      .ribbon b { font-size: 17px; margin: 0; }
+      .ribbon .src { display: none; }
+      .gate-tag { display: none; }
+      section { padding: var(--s7) 0 var(--s6); }
+      .tabs { grid-template-columns: repeat(5, 1fr); }
+      .tab { font-size: 11.5px; padding: var(--s3) var(--s1) var(--s3) 0; overflow: hidden; }
+      .stage { min-width: 0; max-width: 440px; }
+      .caption { min-height: 6.4em; }
+      .hero-copy { bottom: calc(var(--s8) + var(--s4)); }
+      .keys { grid-template-columns: 1fr 1fr; row-gap: var(--s5); }
+      .roles li { grid-template-columns: 1fr; gap: var(--s2); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/landing">rebonka</a>
+    <nav>
+      <a class="hide-m" href="#how" data-i18n="nav.how">How it works</a>
+      <a class="hide-m" href="/docs" data-i18n="nav.docs">Docs</a>
+      <a class="cta small" href="/" data-i18n="cta.app">Open the scanner</a>
+    </nav>
+  </header>
+
+  <div class="hero" id="hero">
+    <canvas id="field" aria-hidden="true"></canvas>
+    <div class="hero-scrim"></div>
+    <span class="gate-tag" id="tagLeft" data-i18n="hero.tagLeft">Collateral on Kamino</span>
+    <span class="gate-tag" id="tagRight" data-i18n="hero.tagRight">What the DEX can take</span>
+    <div class="hero-copy">
+      <h1><span data-i18n="hero.h1a">Check the exit</span><span class="soft" data-i18n="hero.h1b">before you enter.</span></h1>
+      <p data-i18n-html="hero.sub">Yield tells you why to enter. <b>rebonka tells you whether you can exit.</b> Three deterministic gates on every Kamino collateral market.</p>
+      <a class="cta" href="/" data-i18n="cta.app">Open the scanner</a>
+    </div>
+    <div class="ribbon mono" id="ribbon" hidden>
+      <span><b id="rMarkets">–</b><span data-i18n="rib.markets">Kamino markets</span></span>
+      <span><b id="rReserves">–</b><span data-i18n="rib.reserves">collateral reserves</span></span>
+      <span class="b-blocked"><b id="rBlocked">–</b><span data-i18n="rib.blocked">blocked</span></span>
+      <span class="b-watch"><b id="rWatch">–</b><span data-i18n="rib.watch">watch</span></span>
+      <span class="b-review"><b id="rReview">–</b><span data-i18n="rib.review">for review</span></span>
+      <span class="src"><span data-i18n="rib.scan">Last scan</span> <span id="rDate"></span> · Powered by CoinGecko API</span>
+    </div>
+  </div>
+
+  <main class="page">
+    <div class="pin" id="how">
+    <section class="pin-in">
+      <p class="eyebrow"><span data-i18n="how.eyebrow">How it works</span></p>
+      <h2 data-i18n="how.title">Four sources, three gates, one verdict.</h2>
+      <div class="flow">
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <div class="stage-wrap">
+          <svg class="stage" id="stage" viewBox="0 0 1000 430" role="img" aria-label="Data sources feed the Access, Entry and Exit gates, which produce a verdict with receipts"></svg>
+        </div>
+        <p class="caption" id="caption"></p>
+      </div>
+      <button class="scroll-cue" id="scrollCue" type="button" aria-label="Scroll to the next step">
+        <span class="cue-text"><span data-i18n="how.hint">Scroll</span> <b class="mono" id="cueCount">01 / 05</b></span>
+        <span class="cue-mouse" aria-hidden="true"><i></i></span>
+      </button>
+    </section>
+    </div>
+
+    <div class="band">
+      <section>
+        <div class="keys">
+          <a class="key" href="/docs#exit-coverage"><b data-i18n="k1.t">Exit coverage</b><span data-i18n="k1.d">DEX pool reserves divided by the collateral locked on Kamino.</span><em>docs →</em></a>
+          <a class="key" href="/docs#stale"><b data-i18n="k2.t">Stale quote</b><span data-i18n="k2.d">A pool price with no recent trades behind it is not a price.</span><em>docs →</em></a>
+          <a class="key" href="/docs#unknown"><b data-i18n="k3.t">Unknown</b><span data-i18n="k3.d">Missing evidence never passes. It is reported with what would resolve it.</span><em>docs →</em></a>
+          <a class="key" href="/docs#receipts"><b data-i18n="k4.t">Receipts</b><span data-i18n="k4.d">Every API response behind a verdict is stored with its SHA-256 hash.</span><em>docs →</em></a>
+        </div>
+      </section>
+    </div>
+
+    <section id="who">
+      <p class="eyebrow" data-i18n="who.eyebrow">Who it is for</p>
+      <ul class="roles">
+        <li><b data-i18n="r1.t">Vault curator</b><span data-i18n="r1.d">About to loop a real-world asset on Kamino and deciding the size.</span></li>
+        <li><b data-i18n="r2.t">Risk desk</b><span data-i18n="r2.d">Needs to know which collateral could be sold today, and at what discount.</span></li>
+        <li><b data-i18n="r3.t">Agent</b><span data-i18n="r3.d">Reads the same card as JSON before it acts, with the receipts attached.</span></li>
+      </ul>
+    </section>
+
+    <footer>
+      <div class="links">
+        <span class="brand">rebonka</span>
+        <a href="https://github.com/sb-bbl/rebonka" data-i18n="foot.repo">Repository</a>
+        <a href="https://www.coingecko.com/en/api" rel="noopener">Powered by CoinGecko API</a>
+        <span data-i18n="foot.stack">Solana · Kamino · Jupiter</span>
+      </div>
+      <a class="ghost" href="/docs" data-i18n="foot.docs">Read the documentation →</a>
+    </footer>
+  </main>
+
+  <script>
+    // ── Text. All copy lives here; a missing key shows its name on the page. ──
+    const DICT = {
+      en: {
+        'nav.how': 'How it works', 'nav.docs': 'Docs', 'cta.app': 'Open the scanner',
+        'hero.h1a': 'Check the exit', 'hero.h1b': 'before you enter.',
+        'hero.sub': 'Yield tells you why to enter. <b>rebonka tells you whether you can exit.</b> Three deterministic gates on every Kamino collateral market.',
+        'hero.tagLeft': 'Collateral on Kamino', 'hero.tagRight': 'What the DEX can take',
+        'rib.markets': 'Kamino markets', 'rib.reserves': 'collateral reserves', 'rib.blocked': 'blocked', 'rib.watch': 'watch', 'rib.review': 'for review', 'rib.scan': 'Last scan',
+        'how.eyebrow': 'How it works', 'how.hint': 'Scroll', 'how.title': 'Four sources, three gates, one verdict.',
+        'k1.t': 'Exit coverage', 'k1.d': 'DEX pool reserves divided by the collateral locked on Kamino.',
+        'k2.t': 'Stale quote', 'k2.d': 'A pool price with no recent trades behind it is not a price.',
+        'k3.t': 'Unknown', 'k3.d': 'Missing evidence never passes. It is reported with what would resolve it.',
+        'k4.t': 'Receipts', 'k4.d': 'Every API response behind a verdict is stored with its SHA-256 hash.',
+        'who.eyebrow': 'Who it is for',
+        'r1.t': 'Vault curator', 'r1.d': 'About to loop a real-world asset on Kamino and deciding the size.',
+        'r2.t': 'Risk desk', 'r2.d': 'Needs to know which collateral could be sold today, and at what discount.',
+        'r3.t': 'Agent', 'r3.d': 'Reads the same card as JSON before it acts, with the receipts attached.',
+        'foot.repo': 'Repository', 'foot.stack': 'Solana · Kamino · Jupiter', 'foot.docs': 'Read the documentation →',
+        steps: [
+          { t: 'Access', c: 'Can you hold and move the token? Solana RPC gives the mint and freeze authorities and the live state of Token-2022 extensions. CoinGecko gives the holder count and concentration.' },
+          { t: 'Entry', c: 'Can you open the position? Kamino gives free borrow liquidity and utilization. CoinGecko gives the pool price against the reference price, and whether that pool has traded recently.' },
+          { t: 'Exit', c: 'Can you get out? CoinGecko pool reserves are compared with the collateral on Kamino, and a Jupiter quote prices a real $100K sell.' },
+          { t: 'Verdict', c: 'Any blocked gate blocks the market. Unknown on Access or Exit means watch. Everything else goes to a person for review.' },
+          { t: 'Receipts', c: 'Each API response is saved with its SHA-256 hash, so every number on a card can be traced to the call that produced it.' },
+        ],
+        nodes: { rpc: 'Solana RPC', kamino: 'Kamino API', cg: 'CoinGecko Onchain', jup: 'Jupiter quotes', access: 'ACCESS', entry: 'ENTRY', exit: 'EXIT', verdict: 'Verdict', receipts: 'Receipts',
+          rpcS: 'mint accounts', kaminoS: 'reserves', cgS: 'pools · holders · prices', jupS: 'sell route', verdictS: 'blocked · watch · review', receiptsS: 'SHA-256' },
+        pills: { a1: 'authorities', a2: 'holders', e1: 'free liquidity', e2: 'pool vs reference', x1: 'pool reserves', x2: '$100K quote', x3: 'collateral', v1: 'status', v2: 'status', v3: 'status', r1: 'hash' },
+      },
+    };
+    const lang = 'en';
+    const t = (k) => DICT[lang][k] ?? k;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function applyText() {
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+      buildFlow();
+      loadRibbon();
+    }
+    // ── Ribbon: live figures from the last scan. Hidden when no scan is available. ──
+    let ribbonData = null;
+    async function loadRibbon() {
+      try {
+        if (!ribbonData) {
+          const res = await fetch('/api/leaderboard');
+          if (!res.ok) return;
+          ribbonData = await res.json();
+        }
+        const d = ribbonData, c = d.counts || {};
+        const set = (id, v) => { document.getElementById(id).textContent = v ?? '–'; };
+        set('rMarkets', d.marketsScanned); set('rReserves', d.collateralReservesEvaluated);
+        set('rBlocked', c.blocked); set('rWatch', c.watch); set('rReview', c.humanReview);
+        if (d.generatedAt) {
+          set('rDate', new Date(d.generatedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }));
+        }
+        document.getElementById('ribbon').hidden = false;
+      } catch { /* no scan available: the ribbon stays hidden */ }
+    }
+
+    // ── Hero field: collateral drifting toward a wall with one narrow opening. ──
+    (function field() {
+      const cv = document.getElementById('field');
+      const ctx = cv.getContext('2d');
+      const tagL = document.getElementById('tagLeft'), tagR = document.getElementById('tagRight');
+      let W = 0, H = 0, wallX = 0, gapY = 0, gapH = 0, dots = [], raf = 0;
+      const rnd = (a, b) => a + Math.random() * (b - a);
+
+      function spawn(d, anywhere) {
+        d.x = anywhere ? rnd(0, wallX - 6) : rnd(-40, -4);
+        d.y = rnd(H * 0.06, H * 0.9);
+        d.vx = rnd(0.25, 0.9);
+        d.r = rnd(0.8, 2.1);
+        d.a = rnd(0.25, 0.8);
+        d.state = 0; // 0 drifting · 1 held at the wall · 2 through
+        d.hold = 0;
+        // A small share is aimed at the opening; the rest meets the wall.
+        d.aim = Math.random() < 0.09 ? gapY + rnd(0.15, 0.85) * gapH : null;
+      }
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = cv.clientWidth; H = cv.clientHeight;
+        cv.width = W * dpr; cv.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const narrow = W < 760;
+        wallX = W * (narrow ? 0.8 : 0.69);
+        gapH = Math.max(26, H * 0.05);
+        gapY = H * (narrow ? 0.3 : 0.44) - gapH / 2;
+        const n = Math.round(Math.min(900, (W * H) / 1500));
+        dots = Array.from({ length: n }, () => { const d = {}; spawn(d, true); return d; });
+        tagL.style.left = Math.max(20, wallX - 190) + 'px'; tagL.style.top = '92px'; tagL.style.width = '170px'; tagL.style.textAlign = 'right';
+        tagR.style.left = (wallX + 20) + 'px'; tagR.style.top = '92px';
+        tagR.hidden = W - wallX < 200;
+        if (reduced) { for (let i = 0; i < 400; i++) step(); draw(); }
+      }
+      function step() {
+        for (const d of dots) {
+          if (d.state === 0) {
+            d.x += d.vx;
+            if (d.aim !== null) d.y += (d.aim - d.y) * 0.012 * (d.x / wallX);
+            if (d.x >= wallX - 3) {
+              if (d.y > gapY && d.y < gapY + gapH) { d.state = 2; d.vx = rnd(1.6, 3.2); }
+              else { d.state = 1; d.x = wallX - 3 - rnd(0, 26); d.hold = rnd(240, 900); }
+            }
+          } else if (d.state === 1) {
+            d.hold -= 1; d.y += Math.sin((d.hold + d.x) * 0.05) * 0.12;
+            if (d.hold < 60) d.a *= 0.97;
+            if (d.hold <= 0) spawn(d, false);
+          } else {
+            d.x += d.vx; d.y += (gapY + gapH / 2 - d.y) * -0.004;
+            if (d.x > W + 10) spawn(d, false);
+          }
+        }
+      }
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(226,236,228,0.16)';
+        ctx.fillRect(wallX, 0, 1, gapY); ctx.fillRect(wallX, gapY + gapH, 1, H - gapY - gapH);
+        ctx.fillStyle = '#67b377';
+        ctx.fillRect(wallX - 5, gapY, 11, 1); ctx.fillRect(wallX - 5, gapY + gapH, 11, 1);
+        for (const d of dots) {
+          ctx.globalAlpha = d.state === 2 ? 0.95 : d.a * (d.state === 1 ? 0.75 : 0.55);
+          ctx.fillStyle = d.state === 2 ? '#67b377' : '#eef1ec';
+          ctx.beginPath(); ctx.arc(d.x, d.y, d.state === 2 ? d.r + 0.4 : d.r, 0, 6.2832); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      function loop() { step(); draw(); raf = requestAnimationFrame(loop); }
+      addEventListener('resize', resize);
+      resize();
+      if (!reduced) {
+        // Pause when the page has covered the hero.
+        const io = new IntersectionObserver(() => {
+          const covered = scrollY > innerHeight * 0.98;
+          if (covered && raf) { cancelAnimationFrame(raf); raf = 0; } else if (!covered && !raf) loop();
+        });
+        addEventListener('scroll', () => { const covered = scrollY > innerHeight * 0.98; if (covered && raf) { cancelAnimationFrame(raf); raf = 0; } else if (!covered && !raf) loop(); }, { passive: true });
+        io.observe(cv);
+        loop();
+      }
+    })();
+
+    // ── Flow diagram: nodes, edges, and labels that travel along the active edges. ──
+    // Two layouts: left-to-right on wide screens, top-to-bottom on narrow ones.
+    const LAYOUTS = {
+      wide: { box: '0 0 1000 430', nodes: {
+        rpc: [40, 30, 190, 56, 'src'], kamino: [40, 130, 190, 56, 'src'], cg: [40, 230, 190, 56, 'src'], jup: [40, 330, 190, 56, 'src'],
+        access: [410, 50, 170, 64, 'gate'], entry: [410, 180, 170, 64, 'gate'], exit: [410, 310, 170, 64, 'gate'],
+        verdict: [770, 170, 190, 64, 'out'], receipts: [770, 320, 190, 56, 'out'],
+      } },
+      tall: { box: '0 0 400 560', nodes: {
+        rpc: [8, 8, 186, 52, 'src'], kamino: [206, 8, 186, 52, 'src'], cg: [8, 72, 186, 52, 'src'], jup: [206, 72, 186, 52, 'src'],
+        access: [8, 262, 120, 56, 'gate'], entry: [140, 262, 120, 56, 'gate'], exit: [272, 262, 120, 56, 'gate'],
+        verdict: [8, 460, 200, 56, 'out'], receipts: [246, 460, 146, 56, 'out'],
+      } },
+    };
+    const narrowMq = matchMedia('(max-width: 760px)');
+    let NODES = LAYOUTS.wide.nodes;
+    const EDGES = { a1: ['rpc', 'access'], a2: ['cg', 'access'], e1: ['kamino', 'entry'], e2: ['cg', 'entry'], x1: ['cg', 'exit'], x2: ['jup', 'exit'], x3: ['kamino', 'exit'], v1: ['access', 'verdict'], v2: ['entry', 'verdict'], v3: ['exit', 'verdict'], r1: ['verdict', 'receipts'] };
+    const STEPS = [
+      { nodes: ['rpc', 'cg', 'access'], edges: ['a1', 'a2'] },
+      { nodes: ['kamino', 'cg', 'entry'], edges: ['e1', 'e2'] },
+      { nodes: ['cg', 'jup', 'kamino', 'exit'], edges: ['x3', 'x1', 'x2'] },
+      { nodes: ['access', 'entry', 'exit', 'verdict'], edges: ['v1', 'v2', 'v3'] },
+      { nodes: ['verdict', 'receipts'], edges: ['r1'] },
+    ];
+    const STEP_MS = 3000, PILL_MS = 1000, PILL_LOOP_MS = 2200;
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+    let flowTimer = 0, flowRaf = 0, current = 0, flowStart = 0;
+    const pinEl = document.getElementById('how');
+    const pinMq = matchMedia('(min-width: 761px) and (prefers-reduced-motion: no-preference)');
+    const pinned = () => pinMq.matches;
+    // Scroll position inside the pin track, as a step index plus the fraction travelled within it.
+    function pinState() {
+      const top = pinEl.getBoundingClientRect().top + scrollY, span = pinEl.offsetHeight - innerHeight;
+      const p = Math.max(0, Math.min(0.9999, (scrollY - top) / span));
+      return { top, span, idx: Math.floor(p * STEPS.length), frac: p * STEPS.length % 1 };
+    }
+    function syncPin() {
+      if (!pinned()) return;
+      const { idx, frac } = pinState();
+      if (idx !== current) show(idx, false);
+      document.querySelectorAll('.tab .prog').forEach((b, k) => { b.style.width = k < idx ? '100%' : k === idx ? (frac * 100) + '%' : '0'; });
+      document.getElementById('cueCount').textContent = '0' + (idx + 1) + ' / 0' + STEPS.length;
+    }
+    document.getElementById('scrollCue').addEventListener('click', () => {
+      const { top, span, idx } = pinState();
+      // Next step, or past the section after the last one.
+      const target = idx + 1 < STEPS.length ? top + span * ((idx + 1.05) / STEPS.length) : top + span + innerHeight * 0.35;
+      scrollTo({ top: target, behavior: 'smooth' });
+    });
+    addEventListener('scroll', syncPin, { passive: true });
+    pinMq.addEventListener('change', () => show(current, false));
+    narrowMq.addEventListener('change', () => buildFlow());
+
+    function edgePath(a, b) {
+      const [ax, ay, aw, ah] = NODES[a], [bx, by, bw, bh] = NODES[b];
+      if (narrowMq.matches) {
+        if (a === 'verdict' && b === 'receipts') return `M ${ax + aw} ${ay + ah / 2} L ${bx} ${by + bh / 2}`;
+        const x1 = ax + aw / 2, y1 = ay + ah, x2 = bx + bw / 2, y2 = by, my = (y1 + y2) / 2;
+        return `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+      }
+      if (a === 'verdict' && b === 'receipts') return `M ${ax + aw / 2} ${ay + ah} L ${bx + aw / 2} ${by}`;
+      const x1 = ax + aw, y1 = ay + ah / 2, x2 = bx, y2 = by + bh / 2, mx = (x1 + x2) / 2;
+      return `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+    }
+    function buildFlow() {
+      const svg = document.getElementById('stage'), tabs = document.getElementById('tabs');
+      const d = DICT[lang];
+      const layout = narrowMq.matches ? LAYOUTS.tall : LAYOUTS.wide;
+      NODES = layout.nodes;
+      svg.setAttribute('viewBox', layout.box);
+      svg.replaceChildren(); tabs.replaceChildren();
+      for (const id in EDGES) svg.append(el('path', { class: 'edge', id: 'e-' + id, d: edgePath(...EDGES[id]) }));
+      for (const id in NODES) {
+        const [x, y, w, h, kind] = NODES[id];
+        const g = el('g', { class: 'node ' + kind, id: 'n-' + id });
+        g.append(el('rect', { x, y, width: w, height: h, rx: 8 }));
+        const sub = d.nodes[id + 'S'];
+        g.append(el('text', { x: x + 16, y: y + (sub ? h / 2 - 2 : h / 2 + 5) }, d.nodes[id]));
+        if (sub) g.append(el('text', { class: 'sub', x: x + 16, y: y + h / 2 + 15 }, sub));
+        if (kind === 'gate') { g.querySelector('text').setAttribute('y', y + h / 2 + 6); }
+        svg.append(g);
+      }
+      svg.append(el('g', { id: 'pills' }));
+      d.steps.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.className = 'tab'; b.type = 'button'; b.setAttribute('role', 'tab');
+        b.innerHTML = `<i>0${i + 1}</i>${s.t}<span class="prog"></span>`;
+        b.addEventListener('click', () => {
+          if (!pinned()) return show(i, true);
+          const { top, span } = pinState();
+          scrollTo({ top: top + span * ((i + 0.05) / STEPS.length), behavior: 'smooth' });
+        });
+        tabs.append(b);
+      });
+      show(current, false);
+      syncPin();
+    }
+    function show(i, restart) {
+      current = i; clearTimeout(flowTimer); cancelAnimationFrame(flowRaf);
+      const d = DICT[lang], step = STEPS[i], svg = document.getElementById('stage');
+      svg.querySelectorAll('.node').forEach((n) => n.classList.toggle('on', step.nodes.includes(n.id.slice(2))));
+      svg.querySelectorAll('.edge').forEach((e) => e.classList.toggle('on', step.edges.includes(e.id.slice(2))));
+      document.querySelectorAll('.tab').forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); b.querySelector('.prog').style.width = k < i ? '100%' : '0'; });
+      document.getElementById('caption').textContent = d.steps[i].c;
+      const layer = svg.querySelector('#pills'); layer.replaceChildren();
+      // Each label stops at its own point along its edge so labels never stack at a shared node.
+      const stopAt = (k, n) => 0.2 + 0.6 * ((k + 1) / (n + 1));
+      const pills = step.edges.map((id, k) => {
+        const path = svg.querySelector('#e-' + id), label = d.pills[id], w = label.length * 6.9 + 16;
+        const g = el('g', { class: 'pill' });
+        g.append(el('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 10 }), el('text', { x: 0, y: 4, 'text-anchor': 'middle' }, label));
+        layer.append(g);
+        return { g, path, len: path.getTotalLength(), stop: stopAt(k, step.edges.length) };
+      });
+      const place = (p) => pills.forEach(({ g, path, len, stop }) => { const pt = path.getPointAtLength(len * (0.1 + (stop - 0.1) * p)); g.setAttribute('transform', `translate(${pt.x} ${pt.y})`); });
+      const bar = document.querySelectorAll('.tab .prog')[i];
+      if (reduced) { place(1); bar.style.width = '100%'; return; }
+      flowStart = performance.now();
+      const ease = (x) => 1 - Math.pow(1 - x, 3);
+      const auto = !pinned(); // pinned: scrolling picks the step and drives the progress bar
+      (function tick(now) {
+        const dt = now - flowStart;
+        if (auto) {
+          place(ease(Math.min(1, dt / PILL_MS)));
+          bar.style.width = Math.min(100, (dt / STEP_MS) * 100) + '%';
+          if (dt < STEP_MS) flowRaf = requestAnimationFrame(tick);
+        } else {
+          // Pinned: the labels keep travelling in a loop so the step stays alive while it is held.
+          place(ease(Math.min(1, (dt % PILL_LOOP_MS) / PILL_MS)));
+          flowRaf = requestAnimationFrame(tick);
+        }
+      })(flowStart);
+      if (auto) flowTimer = setTimeout(() => show((i + 1) % STEPS.length, false), STEP_MS);
+    }
+
+    // The top bar gets a background once the page has covered the hero.
+    const bar = document.querySelector('.bar');
+    const syncBar = () => bar.classList.toggle('solid', scrollY > innerHeight * 0.9);
+    addEventListener('scroll', syncBar, { passive: true });
+    syncBar();
+
+    applyText();
+  </script>
+</body>
+</html>

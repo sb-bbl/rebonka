@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rebonka — documentation</title>
+  <meta name="description" content="How rebonka's Access, Entry and Exit gates decide, which data they read, and what is in scope." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Tokens shared with web/landing.html. */
+    :root {
+      --canvas: #0c0e0d; --surface: #131614; --surface-alt: #101311;
+      --line: rgba(226, 236, 228, 0.09); --line-strong: rgba(226, 236, 228, 0.18);
+      --ink: #eef1ec; --ink-muted: #8a948c; --ink-dim: #5d665f;
+      --accent: #67b377; --accent-ink: #0c0e0d; --blocked: #d46a6a; --watch: #b09ee8; --warn: #d4a85a;
+      --display: "Archivo", "Arial Narrow", sans-serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --s2: 8px; --s3: 12px; --s4: 20px; --s5: 32px; --s6: 52px; --s7: 84px;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+      --page: min(1080px, 100% - 2 * var(--s4));
+    }
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+    html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    code, .mono { font-family: var(--mono); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+    code { color: var(--ink); background: var(--surface); padding: 1px 5px; border-radius: 4px; }
+
+    .top { position: sticky; top: 0; z-index: 10; background: rgba(12, 14, 13, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+    .top-in { width: var(--page); margin: 0 auto; display: flex; align-items: center; gap: var(--s5); height: 56px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .brand { font: 800 17px/1 var(--display); font-stretch: 88%; text-decoration: none; }
+    .top nav { display: flex; gap: var(--s4); font: 500 12px/1 var(--mono); color: var(--ink-muted); }
+    .top nav a { text-decoration: none; padding: 8px 0; }
+    .top nav a:hover { color: var(--ink); }
+    .top .cta { margin-left: auto; background: var(--accent); color: var(--accent-ink); font: 600 13px/1 var(--sans); padding: 9px 14px; border-radius: 8px; text-decoration: none; }
+
+    header.intro { width: var(--page); margin: 0 auto; padding: var(--s7) 0 var(--s6); }
+    h1 { margin: 0 0 var(--s4); font: 900 clamp(38px, 6vw, 76px)/0.95 var(--display); font-stretch: 80%; letter-spacing: -0.03em; }
+    .intro p { margin: 0; max-width: 62ch; color: var(--ink-muted); font-size: 17px; }
+
+    .row { border-top: 1px solid var(--line); }
+    .row:nth-of-type(even) { background: var(--surface-alt); }
+    .row-in { width: var(--page); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 30%) 1fr; gap: var(--s6); padding: var(--s6) 0; }
+    h2 { margin: 0; font: 800 26px/1.05 var(--display); font-stretch: 84%; letter-spacing: -0.02em; }
+    .row-in > * { min-width: 0; }
+    .row-in > div > p { margin: 0 0 var(--s4); color: var(--ink-muted); max-width: 68ch; }
+    .row-in > div > p b { color: var(--ink); font-weight: 500; }
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td.mono { overflow-wrap: anywhere; }
+    th { text-align: left; font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); padding: 0 var(--s4) var(--s3) 0; border-bottom: 1px solid var(--line-strong); }
+    td { padding: var(--s3) var(--s4) var(--s3) 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink-muted); }
+    td:first-child { color: var(--ink); }
+    .b { color: var(--blocked); } .w { color: var(--warn); } .u { color: var(--watch); } .ok { color: var(--accent); }
+    ul.plain { margin: 0; padding: 0; list-style: none; }
+    ul.plain li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); color: var(--ink-muted); }
+    ul.plain li b { color: var(--ink); font-weight: 500; }
+    pre { margin: 0; padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font: 13px/1.7 var(--mono); color: var(--ink-muted); }
+    pre i { color: var(--ink-dim); font-style: normal; }
+    footer { width: var(--page); margin: 0 auto; padding: var(--s6) 0; border-top: 1px solid var(--line); color: var(--ink-dim); font-size: 13px; display: flex; flex-wrap: wrap; gap: var(--s4); justify-content: space-between; }
+
+    @media (max-width: 760px) {
+      .row-in { grid-template-columns: 1fr; gap: var(--s4); padding: var(--s5) 0; }
+      header.intro { padding: var(--s6) 0 var(--s5); }
+      table { font-size: 13px; }
+      th, td { padding-right: var(--s3); }
+      .top .cta { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="top-in">
+      <a class="brand" href="/landing">rebonka</a>
+      <nav>
+        <a href="#gates">Gates</a>
+        <a href="#exit-coverage">Exit coverage</a>
+        <a href="#stale">Stale quote</a>
+        <a href="#unknown">Unknown</a>
+        <a href="#receipts">Receipts</a>
+        <a href="#coingecko">CoinGecko</a>
+        <a href="#solana">Solana</a>
+        <a href="#run">Run it</a>
+      </nav>
+      <a class="cta" href="/">Open the scanner</a>
+    </div>
+  </div>
+
+  <header class="intro">
+    <h1>Documentation</h1>
+    <p>rebonka checks every Kamino collateral market through three deterministic gates and returns one verdict. All numbers come from code and logged API responses.</p>
+  </header>
+
+  <section class="row" id="gates"><div class="row-in">
+    <h2>How the verdict is decided</h2>
+    <div>
+      <p>Each gate returns <span class="ok mono">PASS</span>, <span class="w mono">WARN</span>, <span class="u mono">UNKNOWN</span> or <span class="b mono">BLOCKED</span>. The three results are combined by one rule.</p>
+      <div class="tbl-wrap"><table>
+        <tr><th>Gate results</th><th>Verdict</th></tr>
+        <tr><td>Any gate <span class="b mono">BLOCKED</span></td><td><span class="b mono">BLOCKED</span></td></tr>
+        <tr><td><span class="u mono">UNKNOWN</span> on Access or Exit, none blocked</td><td><span class="u mono">WATCH</span></td></tr>
+        <tr><td>Everything else</td><td><span class="ok mono">HUMAN_REVIEW</span></td></tr>
+      </table></div>
+      <p style="margin-top: var(--s5)">Thresholds live in <code>config/thresholds.json</code>.</p>
+      <div class="tbl-wrap"><table>
+        <tr><th>Gate</th><th>Check</th><th>Blocked</th><th>Warn</th></tr>
+        <tr><td>Access</td><td>Token-2022 accounts frozen by default</td><td>yes</td><td></td></tr>
+        <tr><td>Access</td><td>Transfers paused now</td><td>yes</td><td></td></tr>
+        <tr><td>Access</td><td>Pause authority, permanent delegate, mint or freeze authority</td><td></td><td>present</td></tr>
+        <tr><td>Access</td><td>Top-10 holders</td><td></td><td class="mono">≥ 90%</td></tr>
+        <tr><td>Entry</td><td>Free borrow liquidity</td><td class="mono">&lt; $100K</td><td class="mono">&lt; $1M</td></tr>
+        <tr><td>Entry</td><td>Borrow utilization</td><td class="mono">≥ 98%</td><td class="mono">≥ 90%</td></tr>
+        <tr><td>Entry</td><td>Pool price vs reference (active pool)</td><td class="mono">≥ 3%</td><td class="mono">≥ 0.5%</td></tr>
+        <tr><td>Exit</td><td>Exit coverage</td><td class="mono">&lt; 1%</td><td class="mono">&lt; 25%</td></tr>
+        <tr><td>Exit</td><td>Price impact of the sell quote</td><td class="mono">≥ 5%</td><td class="mono">≥ 1%</td></tr>
+        <tr><td>Exit</td><td>No route for the quoted size</td><td>yes</td><td></td></tr>
+      </table></div>
+    </div>
+  </div></section>
+
+  <section class="row" id="exit-coverage"><div class="row-in">
+    <h2>Exit coverage</h2>
+    <div>
+      <p><b>Solana DEX pool reserves ÷ collateral deposited on Kamino.</b> It answers how much of the collateral the on-chain market could absorb if holders had to sell.</p>
+      <p>Pool reserves come from CoinGecko's onchain pools endpoint for the token; collateral comes from the Kamino reserve. A Jupiter sell quote at the requested size then prices a real exit, so a large pool with a poor route still shows up.</p>
+    </div>
+  </div></section>
+
+  <section class="row" id="stale"><div class="row-in">
+    <h2>Stale quote</h2>
+    <div>
+      <p>A pool is stale when its <b>24-hour volume is under $1,000</b> or its <b>last trade is more than 12 hours old</b>. Its last price is shown, and a gap against the reference price is reported as unverified. It does not block Entry.</p>
+    </div>
+  </div></section>
+
+  <section class="row" id="unknown"><div class="row-in">
+    <h2>Unknown</h2>
+    <div>
+      <p>When evidence is missing, the gate reports <span class="u mono">UNKNOWN</span> with a <code>whatWouldResolve</code> note. It does not pass.</p>
+      <ul class="plain">
+        <li><b>No sell quote</b> for the asset: executable depth is unverified.</li>
+        <li><b>Quote request failed</b>: a failed request is not evidence of a missing route.</li>
+        <li><b>Issuer redemption on Solana unverified</b>: the DEX is the only confirmed way out.</li>
+        <li><b>Transfer hook with a program set</b>: transfers may be restricted until the program is inspected.</li>
+      </ul>
+    </div>
+  </div></section>
+
+  <section class="row" id="receipts"><div class="row-in">
+    <h2>Receipts</h2>
+    <div>
+      <p>Every API response used in a scan is written to <code>receipts/</code> with its source, endpoint, parameters and <b>SHA-256 hash</b>. Each card lists the receipt ids behind its three gates, and the scanner shows them in the card drawer.</p>
+    </div>
+  </div></section>
+
+  <section class="row" id="coingecko"><div class="row-in">
+    <h2>How CoinGecko API is used</h2>
+    <div>
+      <div class="tbl-wrap"><table>
+        <tr><th>Endpoint</th><th>Feeds</th></tr>
+        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/info</td><td>Access: holders, concentration, score</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/top_holders</td><td>Access: top holders</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/pools</td><td>Exit: pool reserves, volume. Entry: pool price</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/pools/{pool}/trades</td><td>Entry: last trade time for the stale check</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/pools/{pool}/ohlcv/day</td><td>Exit: 90-day worst single-day wick</td></tr>
+        <tr><td class="mono">/onchain/simple/networks/solana/token_price</td><td>Entry: on-chain price</td></tr>
+        <tr><td class="mono">/simple/price</td><td>Entry: reference price by coin id</td></tr>
+        <tr><td class="mono">/global</td><td>Market context in the header</td></tr>
+      </table></div>
+    </div>
+  </div></section>
+
+  <section class="row" id="solana"><div class="row-in">
+    <h2>How Solana is used</h2>
+    <div>
+      <ul class="plain">
+        <li><b>Solana RPC</b> <code>getMultipleAccounts</code> (jsonParsed): mint and freeze authorities and the live state of Token-2022 extensions, read from the mint account.</li>
+        <li><b>Kamino Finance API</b>: all lending markets and reserves, loan-to-value limits, free borrow liquidity, utilization, and 90 days of reserve history for the replay.</li>
+        <li><b>Jupiter quote API</b>: an executable sell of the collateral into USDC at the requested size.</li>
+      </ul>
+    </div>
+  </div></section>
+
+  <section class="row" id="run"><div class="row-in">
+    <h2>Run it</h2>
+    <div>
+<pre>pnpm install
+cp .env.example .env        <i># set COINGECKO_API_KEY</i>
+pnpm scan                   <i># all Kamino markets, one sell quote per asset</i>
+pnpm replay                 <i># 90-day replay for ONyc</i>
+pnpm ui                     <i># scanner at http://localhost:3000</i></pre>
+    </div>
+  </div></section>
+
+  <footer>
+    <span>rebonka · Powered by CoinGecko API</span>
+    <span><a href="/landing">Home</a> · <a href="https://github.com/sb-bbl/rebonka">Repository</a></span>
+  </footer>
+</body>
+</html>

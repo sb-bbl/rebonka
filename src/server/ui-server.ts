@@ -132,6 +132,11 @@ function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.end(body);
 }
 
+const STATIC_PAGES: Record<string, string> = {
+  '/landing': 'landing.html',
+  '/docs': 'docs.html',
+};
+
 function sendHtml(res: ServerResponse, html: string) {
   res.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
@@ -277,6 +282,19 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     sendHtml(res, readFileSync(htmlPath, 'utf8'));
+    return;
+  }
+
+  // Static pages next to the scanner: landing page and documentation.
+  const staticPage = STATIC_PAGES[pathname];
+  if (req.method === 'GET' && staticPage) {
+    const pagePath = join(WEB_DIR, staticPage);
+    if (!existsSync(pagePath)) {
+      res.writeHead(404);
+      res.end(`web/${staticPage} not found`);
+      return;
+    }
+    sendHtml(res, readFileSync(pagePath, 'utf8'));
     return;
   }
 
