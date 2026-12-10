@@ -55,6 +55,8 @@ export interface CoinGeckoPool {
     pool_created_at: string | null;
     base_token_price_usd: string | null;
     quote_token_price_usd: string | null;
+    base_token_liquidity_usd?: string | null;
+    quote_token_liquidity_usd?: string | null;
     base_token_price_quote_token: string | null;
     quote_token_price_base_token: string | null;
     reserve_in_usd: string | null;
@@ -211,6 +213,15 @@ export class CoinGeckoClient {
     });
   }
 
+  getPoolsMulti(poolAddresses: string[], network = 'solana', includeComposition = true) {
+    return this.get<CoinGeckoPoolsResponse>(
+      `/onchain/networks/${network}/pools/multi/${poolAddresses.join(',')}`,
+      {
+        include_composition: includeComposition ? true : undefined,
+      },
+    );
+  }
+
   getPoolOhlcv(
     poolAddress: string,
     timeframe: 'day' | 'hour' | 'minute' = 'day',
@@ -246,6 +257,7 @@ export class CoinGeckoClient {
     return this.get<CoinGeckoSimplePrice>('/simple/price', {
       ids: coinIds.join(','),
       vs_currencies: 'usd',
+      precision: 'full',
       include_market_cap: true,
       include_24hr_change: true,
       include_last_updated_at: true,

@@ -223,40 +223,68 @@ export function evaluateEntryGate(
     }
   }
 
-  // Kamino borrow side checks
-  if (metrics.primaryBorrowAvailableUsd === null) {
+  // Kamino borrow side checks (gate on total available liquidity across all active borrow
+  // reserves in the market, while still warning if the largest primary reserve is empty)
+  const totalAvail = metrics.totalBorrowAvailableUsd ?? metrics.primaryBorrowAvailableUsd;
+  const borrowLabel =
+    metrics.borrowReserves.length > 1 && metrics.totalBorrowAvailableUsd !== undefined
+      ? `market borrow (${metrics.borrowReserves.map((b) => b.symbol).filter((v, i, a) => a.indexOf(v) === i).join('/')})`
+      : metrics.primaryBorrowSymbol ?? 'borrow';
+
+  if (totalAvail === null) {
     findings.push({
       code: 'NO_ACTIVE_BORROW_RESERVE',
       severity: 'BLOCKED',
       message: 'No active borrow reserve with supply found in this Kamino market.',
     });
   } else {
-    if (metrics.primaryBorrowAvailableUsd < t.blockedFreeBorrowLiquidityUsd) {
+    if (totalAvail < t.blockedFreeBorrowLiquidityUsd) {
       findings.push({
         code: 'BORROW_LIQUIDITY_SHUT',
         severity: 'BLOCKED',
-        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity on Kamino is $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString('en-US')} (< $${t.blockedFreeBorrowLiquidityUsd.toLocaleString('en-US')} threshold).`,
+        message: `Free ${borrowLabel} liquidity on Kamino is $${Math.round(totalAvail).toLocaleString('en-US')} (< $${t.blockedFreeBorrowLiquidityUsd.toLocaleString('en-US')} threshold).`,
       });
-    } else if (metrics.primaryBorrowAvailableUsd < t.warnFreeBorrowLiquidityUsd) {
+    } else if (totalAvail < t.warnFreeBorrowLiquidityUsd) {
       findings.push({
         code: 'BORROW_LIQUIDITY_TIGHT',
         severity: 'WARN',
-        message: `Free ${metrics.primaryBorrowSymbol ?? 'borrow'} liquidity is tight at $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString('en-US')} (< $${t.warnFreeBorrowLiquidityUsd.toLocaleString('en-US')}).`,
+        message: `Free ${borrowLabel} liquidity is tight at $${Math.round(totalAvail).toLocaleString('en-US')} (< $${t.warnFreeBorrowLiquidityUsd.toLocaleString('en-US')}).`,
       });
     }
 
-    if (metrics.primaryBorrowUtilizationPct !== null) {
-      if (metrics.primaryBorrowUtilizationPct >= t.blockedBorrowUtilizationPct) {
+    if (
+      metrics.primaryBorrowAvailableUsd !== null &&
+      metrics.primaryBorrowAvailableUsd < t.blockedFreeBorrowLiquidityUsd &&
+      totalAvail >= t.blockedFreeBorrowLiquidityUsd
+    ) {
+      findings.push({
+        code: 'PRIMARY_BORROW_EMPTY',
+        severity: 'WARN',
+        message: `Primary ${metrics.primaryBorrowSymbol ?? 'borrow'} reserve has $${Math.round(metrics.primaryBorrowAvailableUsd).toLocaleString('en-US')} free; remaining $${Math.round(totalAvail).toLocaleString('en-US')} sits in secondary market reserves (best: ${metrics.bestBorrowSymbol ?? 'other'}).`,
+      });
+    }
+
+    const activeUtil =
+      metrics.bestBorrowAvailableUsd && metrics.bestBorrowAvailableUsd > 0 && metrics.bestBorrowUtilizationPct !== undefined
+        ? metrics.bestBorrowUtilizationPct
+        : metrics.primaryBorrowUtilizationPct;
+    const activeUtilSym =
+      metrics.bestBorrowAvailableUsd && metrics.bestBorrowAvailableUsd > 0 && metrics.bestBorrowSymbol
+        ? metrics.bestBorrowSymbol
+        : metrics.primaryBorrowSymbol;
+
+    if (activeUtil !== null) {
+      if (activeUtil >= t.blockedBorrowUtilizationPct) {
         findings.push({
           code: 'BORROW_UTILIZATION_CRITICAL',
           severity: 'BLOCKED',
-          message: `${metrics.primaryBorrowSymbol} utilization is ${metrics.primaryBorrowUtilizationPct}% (>= ${t.blockedBorrowUtilizationPct}%).`,
+          message: `${activeUtilSym} utilization is ${activeUtil}% (>= ${t.blockedBorrowUtilizationPct}%).`,
         });
-      } else if (metrics.primaryBorrowUtilizationPct >= t.warnBorrowUtilizationPct) {
+      } else if (activeUtil >= t.warnBorrowUtilizationPct) {
         findings.push({
           code: 'BORROW_UTILIZATION_HIGH',
           severity: 'WARN',
-          message: `${metrics.primaryBorrowSymbol} utilization is ${metrics.primaryBorrowUtilizationPct}% (above ${t.warnBorrowUtilizationPct}% kink zone).`,
+          message: `${activeUtilSym} utilization is ${activeUtil}% (above ${t.warnBorrowUtilizationPct}% kink zone).`,
         });
       }
     }
@@ -284,7 +312,14 @@ export function evaluateExitGate(
   const t = thresholds.exit;
 
   const coverage = metrics.exitCoverageAllPoolsPct;
-  if (coverage === null) {
+  if (metrics.exemptFromDexCoverage) {
+    findings.push({
+      code: 'FIAT_STABLE_REDEMPTION_EXEMPT',
+      severity: 'PASS',
+      message:
+        'Fiat-backed stablecoin collateral exits via 1:1 issuer/market redemption rather than DEX pool-to-collateral coverage.',
+    });
+  } else if (coverage === null) {
     findings.push({
       code: 'EXIT_COVERAGE_UNKNOWN',
       severity: 'UNKNOWN',
@@ -295,13 +330,13 @@ export function evaluateExitGate(
     findings.push({
       code: 'EXIT_COVERAGE_CRITICAL',
       severity: 'BLOCKED',
-      message: `Exit coverage is ${coverage}% (summed Solana pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs Kamino collateral $${metrics.kaminoCollateralUsd.toLocaleString('en-US')}; ${metrics.collateralToMainPoolMultiple ?? '∞'}× main pool).`,
+      message: `Exit coverage is ${coverage}% (seller-side Solana pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs Kamino collateral $${metrics.kaminoCollateralUsd.toLocaleString('en-US')}; ${metrics.collateralToMainPoolMultiple ?? '∞'}× main pool).`,
     });
   } else if (coverage < t.warnExitCoveragePct) {
     findings.push({
       code: 'EXIT_COVERAGE_THIN',
       severity: 'WARN',
-      message: `Exit coverage is ${coverage}% (< ${t.warnExitCoveragePct}% target; summed pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs $${metrics.kaminoCollateralUsd.toLocaleString('en-US')} collateral).`,
+      message: `Exit coverage is ${coverage}% (< ${t.warnExitCoveragePct}% target; seller-side pools $${metrics.summedPoolsReserveUsd.toLocaleString('en-US')} vs $${metrics.kaminoCollateralUsd.toLocaleString('en-US')} collateral).`,
     });
   }
 
@@ -462,10 +497,9 @@ export function buildFeasibilityCard(input: {
       ? `$${input.exit.metrics.kaminoCollateralUsd.toLocaleString('en-US')} Kamino collateral vs $${input.exit.metrics.summedPoolsReserveUsd.toLocaleString('en-US')} Solana pools (${cov}% exit coverage) -> ${routing}`
       : `Kamino collateral $${input.exit.metrics.kaminoCollateralUsd.toLocaleString('en-US')} -> ${routing}`;
 
-  const bodyWithoutHash = {
+  const bodyForHash = {
     schemaVersion: 'rebonka-card-v1' as const,
     cardId,
-    generatedAt,
     attribution: 'Powered by CoinGecko API' as const,
     asset: {
       ...input.asset,
@@ -489,12 +523,14 @@ export function buildFeasibilityCard(input: {
     receipts: input.receipts,
   };
 
+  // Hash strictly over deterministic card contents (excluding generatedAt timestamp)
   const cardHash = createHash('sha256')
-    .update(JSON.stringify(bodyWithoutHash))
+    .update(JSON.stringify(bodyForHash))
     .digest('hex');
 
   return {
-    ...bodyWithoutHash,
+    ...bodyForHash,
+    generatedAt,
     cardHash,
   };
 }

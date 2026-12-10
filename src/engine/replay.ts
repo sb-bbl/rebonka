@@ -200,7 +200,9 @@ export async function runAssetReplay(deps: {
         ? Math.round(num(m.actualAvailableLiquidityUsd))
         : Math.max(0, supplyUsd - borrowUsd);
     const utilizationPct = supplyUsd > 0 ? round2((borrowUsd / supplyUsd) * 100) : 0;
-    const borrowApyPct = round2(num(m.borrowInterestAPY) * 100);
+    const grossBorrow = num(m.borrowInterestAPY);
+    const rewardsBorrow = num(m.borrowRewardsApy);
+    const borrowApyPct = round2(Math.max(0, (grossBorrow - rewardsBorrow) * 100));
 
     const coll = collatByDate.get(date);
     const collateralUsd = coll?.collateralUsd ?? 0;

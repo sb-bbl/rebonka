@@ -85,6 +85,13 @@ export interface EntryMetrics {
   primaryBorrowAvailableUsd: number | null;
   primaryBorrowUtilizationPct: number | null;
   primaryBorrowApyPct: number | null;
+  /** Sum of actualAvailableLiquidityUsd across all active borrow reserves in this Kamino market. */
+  totalBorrowAvailableUsd?: number | null;
+  /** Borrow reserve with the highest free borrowable liquidity right now. */
+  bestBorrowSymbol?: string | null;
+  bestBorrowAvailableUsd?: number | null;
+  bestBorrowUtilizationPct?: number | null;
+  bestBorrowApyPct?: number | null;
   loopCapacityAtMaxLtvUsd: number | null;
   netLoopApyAtMaxLtvPct: number | null;
   breakEvenBorrowApyPct: number | null;
@@ -110,8 +117,16 @@ export interface ExitMetrics {
   mainPoolName: string | null;
   mainPoolDex: string | null;
   mainPoolAddress: string | null;
+  /** Seller-side (counterparty token) liquidity in the largest Solana pool. */
   mainPoolReserveUsd: number;
+  /** Summed seller-side (counterparty token) exit liquidity across all discovered Solana pools. */
   summedPoolsReserveUsd: number;
+  /** Raw two-sided pool TVL (CoinGecko reserve_in_usd) for reference alongside seller-side exit liquidity. */
+  totalPoolTvlUsd?: number;
+  /** Number of pools whose exact seller-side composition was fetched via CoinGecko include_composition=true. */
+  poolsCompositionVerified?: number;
+  /** True for fiat-backed stablecoins that redeem 1:1 via issuer/market rather than DEX coverage. */
+  exemptFromDexCoverage?: boolean;
   /** Headline metric: mainPoolReserveUsd / kaminoCollateralUsd * 100 */
   exitCoverageMainPoolPct: number | null;
   /** Headline metric: summedPoolsReserveUsd / kaminoCollateralUsd * 100 */

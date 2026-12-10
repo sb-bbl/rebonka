@@ -23,6 +23,41 @@ const WEB_DIR = join(ROOT, 'web');
 const HOST = process.env.HOST ?? '0.0.0.0';
 const PORT = Number(process.env.PORT ?? 3000);
 
+// In-memory sliding-window per-IP rate limiter to protect CoinGecko quota on live endpoints
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX_LIVE_CALLS = 8;
+const liveCallBuckets = new Map<string, number[]>();
+
+function getClientIp(req: IncomingMessage): string {
+  const fwd = req.headers['fly-client-ip'] ?? req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket.remoteAddress ?? 'unknown';
+}
+
+function checkLiveRateLimit(req: IncomingMessage, res: ServerResponse): boolean {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const prev = (liveCallBuckets.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (prev.length >= RATE_MAX_LIVE_CALLS) {
+    const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - prev[0])) / 1000));
+    res.writeHead(429, {
+      'content-type': 'application/json; charset=utf-8',
+      'retry-after': String(retryAfterSec),
+      'cache-control': 'no-store',
+    });
+    res.end(
+      JSON.stringify({
+        error: `Rate limit reached (${RATE_MAX_LIVE_CALLS} live probes per 10 minutes). Try again in ${retryAfterSec}s.`,
+        retryAfterSec,
+      }),
+    );
+    return false;
+  }
+  prev.push(now);
+  liveCallBuckets.set(ip, prev);
+  return true;
+}
+
 function checkBasicAuth(req: IncomingMessage, res: ServerResponse): boolean {
   const user = process.env.UI_AUTH_USER;
   const pass = process.env.UI_AUTH_PASS;
@@ -385,6 +420,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       sendJson(res, 400, { error: 'COINGECKO_API_KEY is not set in server environment.' });
       return;
     }
+    if (!checkLiveRateLimit(req, res)) return;
 
     try {
       const runId = `replay_${target.symbol}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
@@ -492,6 +528,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       });
       return;
     }
+    if (!checkLiveRateLimit(req, res)) return;
 
     try {
       const existing = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;

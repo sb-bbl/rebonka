@@ -28,5 +28,95 @@
     "kycRequiredForDirectRedeem": true,
     "notes": "Tokenized reinsurance collateral on OnRe Kamino market.",
     "whatWouldResolve": "Verify OnRe primary redemption terms, queue SLA, and KYC scope."
+  },
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": {
+    "symbol": "JITOSOL",
+    "issuer": "Jito Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; holders can always withdraw stake accounts and unstake directly to native SOL without KYC.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So": {
+    "symbol": "MSOL",
+    "issuer": "Marinade Finance",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana delayed unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "Marinade liquid staking token; permissionless delayed unstake directly to SOL on Solana.",
+    "whatWouldResolve": "Verified on-chain Marinade delayed unstake."
+  },
+  "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v": {
+    "symbol": "JupSOL",
+    "issuer": "Jupiter Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "5oVNBeEEQvYi1cX3ir8Dx5n1P7pdxydbGF2X4TxVusJm": {
+    "symbol": "INF",
+    "issuer": "Sanctum Infinity",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Sanctum Infinity router swap or underlying LST unstake (~1 epoch / 2-3 days)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "Multi-LST liquidity pool token on Solana; permissionless swap or redeem into underlying LSTs/SOL.",
+    "whatWouldResolve": "Verified Sanctum Infinity program on Solana."
+  },
+  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": {
+    "symbol": "BSOL",
+    "issuer": "SolBlaze Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "Dso1bDeDjCQxTrWHqUUi63oBvV7Mdm6WaobLbQ7gnPQ": {
+    "symbol": "dSOL",
+    "issuer": "Drift Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "vSoLxydx6akxyMD9XEcPvGYNGq6Nn66oqVb3UkGkei7": {
+    "symbol": "vSOL",
+    "issuer": "The Vault Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "he1iusmfkpAdwvxLNGV8Y1iSbj4rUy6yMhEA3fotn9A": {
+    "symbol": "hSOL",
+    "issuer": "Helius Stake Pool",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
+  },
+  "BNso1VUJnh4zcfpZa6986Ea66P6TCp59hvtNJ8b1X85": {
+    "symbol": "bnSOL",
+    "issuer": "Binance Staked SOL",
+    "solanaMintRedeemVerified": true,
+    "redemptionClock": "Native Solana stake-pool unstake (~1 epoch / 2-3 days, permissionless)",
+    "redemptionChains": ["solana"],
+    "kycRequiredForDirectRedeem": false,
+    "notes": "SPL Stake Pool LST; direct permissionless stake withdrawal to native SOL.",
+    "whatWouldResolve": "Verified on-chain SPL Stake Pool redemption."
   }
 }

@@ -9,6 +9,7 @@ import {
   netLoopApyPct,
 } from './math.js';
 import {
+  buildFeasibilityCard,
   evaluateAccessGate,
   evaluateEntryGate,
   evaluateExitGate,
@@ -328,5 +329,236 @@ describe('rebonka deterministic gates', () => {
     assert.ok(res.findings.some((f) => f.code === 'EXIT_COVERAGE_CRITICAL'));
     assert.ok(res.findings.some((f) => f.code === 'NO_EXECUTABLE_EXIT_ROUTE'));
     assert.ok(res.findings.some((f) => f.code === 'DEX_LIQUIDATION_UNPROFITABLE'));
+  });
+
+  it('gates Entry on total borrow liquidity across reserves while warning when primary reserve is empty', () => {
+    const metrics: EntryMetrics = {
+      cgNavPriceUsd: 1.1717,
+      cgOnchainPriceUsd: 1.1716,
+      kaminoOraclePriceUsd: 1.1742,
+      mainPoolPriceUsd: 1.1716,
+      poolVsNavPct: -0.01,
+      isStale: false,
+      mainPool24hVolUsd: 2_600_000,
+      total24hVolUsd: 4_800_000,
+      lastTradeTimestamp: '2026-12-10T10:00:00Z',
+      lastTradeAgeHours: 0.1,
+      primaryBorrowSymbol: 'USDC',
+      primaryBorrowAvailableUsd: 0,
+      primaryBorrowUtilizationPct: 98.5,
+      primaryBorrowApyPct: 10.8,
+      totalBorrowAvailableUsd: 199_110,
+      bestBorrowSymbol: 'USDG',
+      bestBorrowAvailableUsd: 180_638,
+      bestBorrowUtilizationPct: 94.12,
+      bestBorrowApyPct: 7.52,
+      loopCapacityAtMaxLtvUsd: 102_570,
+      netLoopApyAtMaxLtvPct: 17.8,
+      breakEvenBorrowApyPct: 16.7,
+      borrowReserves: [
+        {
+          reserve: 'r-usdc',
+          symbol: 'USDC',
+          supplyUsd: 50_299_013,
+          borrowUsd: 48_380_000,
+          availableUsd: 0,
+          utilizationPct: 98.5,
+          borrowApyPct: 10.8,
+          loopCapacityAtMaxLtvUsd: 0,
+          netLoopApyAtMaxLtvPct: 11.4,
+          breakEvenBorrowApyPct: 16.7,
+        },
+        {
+          reserve: 'r-usdg',
+          symbol: 'USDG',
+          supplyUsd: 20_575_156,
+          borrowUsd: 19_365_000,
+          availableUsd: 180_638,
+          utilizationPct: 94.12,
+          borrowApyPct: 7.52,
+          loopCapacityAtMaxLtvUsd: 93_054,
+          netLoopApyAtMaxLtvPct: 17.8,
+          breakEvenBorrowApyPct: 16.7,
+        },
+        {
+          reserve: 'r-usds',
+          symbol: 'USDS',
+          supplyUsd: 281_030,
+          borrowUsd: 236_350,
+          availableUsd: 18_472,
+          utilizationPct: 84.1,
+          borrowApyPct: 7.48,
+          loopCapacityAtMaxLtvUsd: 9_516,
+          netLoopApyAtMaxLtvPct: 17.9,
+          breakEvenBorrowApyPct: 16.7,
+        },
+      ],
+    };
+
+    const res = evaluateEntryGate(metrics, thresholds, ['r2']);
+    assert.equal(res.status, 'WARN');
+    assert.ok(res.findings.some((f) => f.code === 'PRIMARY_BORROW_EMPTY'));
+    assert.ok(res.findings.some((f) => f.code === 'BORROW_LIQUIDITY_TIGHT'));
+    assert.ok(!res.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT'));
+  });
+
+  it('exempts fiat stablecoins from DEX pool exit-coverage blocking', () => {
+    const metrics: ExitMetrics = {
+      kaminoCollateralUsd: 500_000_000,
+      poolsCount: 20,
+      mainPoolName: 'USDC / USDT',
+      mainPoolDex: 'orca',
+      mainPoolAddress: 'pool',
+      mainPoolReserveUsd: 1_000_000,
+      summedPoolsReserveUsd: 2_000_000,
+      exitCoverageMainPoolPct: 0.2,
+      exitCoverageAllPoolsPct: 0.4,
+      collateralToMainPoolMultiple: 500,
+      exemptFromDexCoverage: true,
+      ohlcvDaysSampled: 90,
+      worstSingleDayWickPct: -0.1,
+      daysWickBelowMinus1Pct: 0,
+      dexExitClock: 'Seconds–minutes (Solana DEX)',
+      issuerRedemptionClock: null,
+      maxLtv: 0.9,
+      liquidationThreshold: 0.95,
+      minLiquidationBonusPct: 1,
+      maxLiquidationBonusPct: 2,
+      dexLiquidationFeasible: true,
+      jupiterExitQuotes: [
+        {
+          sizeUsd: 100_000,
+          tradable: true,
+          outUsdc: 99_990,
+          effectivePriceUsd: 0.9999,
+          vsRefNavPct: -0.01,
+          priceImpactPct: 0.01,
+          venues: ['Orca'],
+        },
+      ],
+    };
+
+    const res = evaluateExitGate(metrics, 100_000, thresholds, ['r3']);
+    assert.equal(res.status, 'PASS');
+    assert.ok(res.findings.some((f) => f.code === 'FIAT_STABLE_REDEMPTION_EXEMPT'));
+    assert.ok(!res.findings.some((f) => f.code === 'EXIT_COVERAGE_CRITICAL'));
+  });
+
+  it('produces identical deterministic cardHash regardless of generatedAt timestamp', async () => {
+    const access = evaluateAccessGate(
+      {
+        tokenStandard: 'spl-token',
+        mintExists: true,
+        rpcMintAuthority: null,
+        rpcFreezeAuthority: null,
+        rpcExtensions: [],
+        hasTransferHook: false,
+        hasPermanentDelegate: false,
+        hasDefaultFrozenState: false,
+        hasPausable: false,
+        transferHookProgramId: null,
+        permanentDelegateAddress: null,
+        isPaused: false,
+        cgReportedMintAuthority: 'no',
+        cgReportedFreezeAuthority: 'no',
+        authorityDiscrepancy: false,
+        cgAuthorityNotReported: false,
+        holdersCount: 1000,
+        top10HoldersPct: 30,
+        gtScore: 90,
+        solanaMintRedeemVerified: true,
+        issuerName: 'Test',
+      },
+      thresholds,
+      ['r1'],
+    );
+    const entry = evaluateEntryGate(
+      {
+        cgNavPriceUsd: 1.0,
+        cgOnchainPriceUsd: 1.0,
+        kaminoOraclePriceUsd: 1.0,
+        mainPoolPriceUsd: 1.0,
+        poolVsNavPct: 0,
+        isStale: false,
+        mainPool24hVolUsd: 1_000_000,
+        total24hVolUsd: 1_000_000,
+        lastTradeTimestamp: '2026-12-10T10:00:00Z',
+        lastTradeAgeHours: 0.1,
+        primaryBorrowSymbol: 'USDC',
+        primaryBorrowAvailableUsd: 5_000_000,
+        primaryBorrowUtilizationPct: 60,
+        primaryBorrowApyPct: 5,
+        loopCapacityAtMaxLtvUsd: 1_000_000,
+        netLoopApyAtMaxLtvPct: 10,
+        breakEvenBorrowApyPct: 12,
+        borrowReserves: [],
+      },
+      thresholds,
+      ['r2'],
+    );
+    const exit = evaluateExitGate(
+      {
+        kaminoCollateralUsd: 1_000_000,
+        poolsCount: 2,
+        mainPoolName: 'T / USDC',
+        mainPoolDex: 'orca',
+        mainPoolAddress: 'pool',
+        mainPoolReserveUsd: 500_000,
+        summedPoolsReserveUsd: 800_000,
+        exitCoverageMainPoolPct: 50,
+        exitCoverageAllPoolsPct: 80,
+        collateralToMainPoolMultiple: 2,
+        ohlcvDaysSampled: 90,
+        worstSingleDayWickPct: -0.5,
+        daysWickBelowMinus1Pct: 0,
+        dexExitClock: 'Seconds–minutes (Solana DEX)',
+        issuerRedemptionClock: null,
+        maxLtv: 0.75,
+        liquidationThreshold: 0.85,
+        minLiquidationBonusPct: 2,
+        maxLiquidationBonusPct: 5,
+        dexLiquidationFeasible: true,
+        jupiterExitQuotes: [
+          {
+            sizeUsd: 100_000,
+            tradable: true,
+            outUsdc: 99_950,
+            effectivePriceUsd: 0.9995,
+            vsRefNavPct: -0.05,
+            priceImpactPct: 0.05,
+            venues: ['Orca'],
+          },
+        ],
+      },
+      100_000,
+      thresholds,
+      ['r3'],
+    );
+
+    const cardInput = {
+      asset: {
+        symbol: 'TEST',
+        mint: 'Mint111111111111111111111111111111111111111',
+        coingeckoCoinId: null,
+        kaminoMarket: 'Market1111111111111111111111111111111111111',
+        kaminoMarketName: 'Test Market',
+        kaminoMarketListedOn: null,
+        kaminoReserve: 'Reserve111111111111111111111111111111111111',
+        assetYieldApyPct: 8,
+        maxLtv: 0.75,
+      },
+      requestedSizeUsd: 100_000,
+      access,
+      entry,
+      exit,
+      thresholds,
+      receipts: [],
+    };
+
+    const c1 = buildFeasibilityCard(cardInput);
+    await new Promise((r) => setTimeout(r, 10));
+    const c2 = buildFeasibilityCard(cardInput);
+    assert.notEqual(c1.generatedAt, c2.generatedAt);
+    assert.equal(c1.cardHash, c2.cardHash);
   });
 });

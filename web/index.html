@@ -865,8 +865,8 @@
                 <th data-sort="symbol">Market / Asset</th>
                 <th data-sort="routing">Verdict <span class="info-i" data-tip="Deterministic verdict across Access (RPC/Token-2022), Entry (borrow & live price), and Exit (DEX depth & slippage).">ⓘ</span></th>
                 <th class="right" data-sort="kaminoCollateralUsd">Collateral <span class="info-i" data-tip="USD value of this collateral token supplied to Kamino (depositTvl). Excludes borrow-side stablecoin/SOL supply that Kamino UI includes in total 'Market size'.">ⓘ</span></th>
-                <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Summed Solana DEX pool liquidity from CoinGecko Onchain API.">ⓘ</span></th>
-                <th class="right" data-sort="exitCoveragePct">Exit Liquidity % <span class="info-i" data-tip="Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></th>
+                <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Summed seller-side (counterparty token) liquidity across Solana DEX pools via CoinGecko include_composition=true. Counts only what a seller can withdraw, never both sides of the pool.">ⓘ</span></th>
+                <th class="right" data-sort="exitCoveragePct">Exit Liquidity % <span class="info-i" data-tip="Seller-side Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></th>
                 <th class="right" data-sort="assetYieldApyPct">Yield APY <span class="info-i" data-tip="Live intrinsic/supply yield APY of the collateral asset from Kamino.">ⓘ</span></th>
                 <th class="right">Action</th>
               </tr>
@@ -1469,6 +1469,9 @@
                   : `<div style="margin-top:4px;"><span class="status-tag st-PASS"><i></i>Survives (LTV ${(st.shockedLtv*100).toFixed(0)}%/${(st.liqT*100).toFixed(0)}%)</span></div>`;
           }
         }
+        const borrowTip = Array.isArray(r.borrowBreakdown) && r.borrowBreakdown.length > 0
+          ? 'Borrow liquidity across market reserves: ' + r.borrowBreakdown.map((b) => `${b.symbol} ${fmtUsd(b.availableUsd)} (${b.borrowApyPct}% APY, ${b.utilizationPct}% used)`).join(' · ')
+          : '';
         return `
           <tr class="${isSel ? 'active-row' : ''}" onclick="openDrawer('${esc(r.cardId)}')">
             <td>
@@ -1482,7 +1485,7 @@
             </td>
             <td>
               ${statusTag(r.routing, routeLabel(r.routing))}
-              <div class="vault-sub" style="margin-top:3px;">${esc(shortRowWhy(r))}</div>
+              <div class="vault-sub" style="margin-top:3px;" ${borrowTip ? `data-tip="${esc(borrowTip)}"` : ''}>${esc(shortRowWhy(r))}${r.borrowBreakdown && r.borrowBreakdown.length > 1 ? ' ⓘ' : ''}</div>
               ${shockTagHtml}
             </td>
             <td class="right">${fmtExact(r.kaminoCollateralUsd)}</td>
@@ -1557,14 +1560,20 @@
         if (x.metrics.summedPoolsReserveUsd === 0) bits.push(`$0 Solana DEX pools against ${fmtUsd(x.metrics.kaminoCollateralUsd)} collateral`);
         else if (x.metrics.exitCoverageAllPoolsPct !== null && x.metrics.exitCoverageAllPoolsPct < 1) bits.push(`Solana pools hold only ${fmtUsd(x.metrics.summedPoolsReserveUsd)} vs ${fmtUsd(x.metrics.kaminoCollateralUsd)} locked on Kamino (${x.metrics.exitCoverageAllPoolsPct}%)`);
         if (x.metrics.jupiterExitQuotes?.some((q) => q.sizeUsd === 100000 && !q.tradable)) bits.push(`no Jupiter route for a $100K sell`);
-        if (e.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT' || f.code === 'NO_ACTIVE_BORROW_RESERVE')) bits.push(`only ${fmtUsd(e.metrics.primaryBorrowAvailableUsd)} free ${e.metrics.primaryBorrowSymbol || 'borrow'} liquidity`);
+        if (e.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT' || f.code === 'NO_ACTIVE_BORROW_RESERVE')) bits.push(`only ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free market borrow liquidity`);
         if (a.status === 'BLOCKED') bits.push(`restrictive Token-2022 controls active on-chain`);
         return 'Blocked: ' + bits.slice(0, 2).join('; ') + '.';
       }
       if (card.routing === 'WATCH') {
-        return `DEX swaps work on Solana, but native ${a.metrics.issuerName || 'issuer'} redemption is unverified and pools cover ${x.metrics.exitCoverageAllPoolsPct}% of collateral.`;
+        return `DEX swaps work on Solana, but native ${a.metrics.issuerName || 'issuer'} redemption is unverified and seller-side pools cover ${x.metrics.exitCoverageAllPoolsPct}% of collateral.`;
       }
-      return `Passes hard checks: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} in Solana exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.primaryBorrowAvailableUsd)} free ${e.metrics.primaryBorrowSymbol || ''} to borrow.`;
+      return `Passes hard checks: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} seller-side Solana exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free borrow liquidity.`;
+    }
+
+    function borrowBreakdownTip(eMetrics) {
+      const list = eMetrics?.borrowReserves || [];
+      if (list.length === 0) return '';
+      return 'All borrow reserves in this Kamino market: ' + list.map((b) => `${b.symbol} ${fmtUsd(b.availableUsd)} free (${b.borrowApyPct}% APY, ${b.utilizationPct}% used)`).join(' · ');
     }
 
     function gateLine(kind, gate) {
@@ -1576,12 +1585,19 @@
         return 'Permissionless Solana SPL token';
       }
       if (kind === 'entry') {
-        if (gate.status === 'BLOCKED') return `Borrow empty (${fmtUsd(m.primaryBorrowAvailableUsd)} free) or price off NAV`;
-        if (m.isStale) return `Stale spot price (${fmtUsd(m.mainPool24hVolUsd)} 24h vol); ${fmtUsd(m.primaryBorrowAvailableUsd)} free borrow`;
-        return `${fmtUsd(m.primaryBorrowAvailableUsd)} free ${m.primaryBorrowSymbol || ''} (${m.primaryBorrowUtilizationPct ?? '—'}% used · ${m.primaryBorrowApyPct ?? '—'}% APY)`;
+        const totalAvail = m.totalBorrowAvailableUsd ?? m.primaryBorrowAvailableUsd;
+        const multiCount = (m.borrowReserves || []).length;
+        const multiSuffix = multiCount > 1 ? ` across ${multiCount} reserves` : '';
+        if (gate.status === 'BLOCKED') return `Borrow empty (${fmtUsd(totalAvail)} free${multiSuffix}) or price off NAV`;
+        if (m.isStale) return `Stale spot price (${fmtUsd(m.mainPool24hVolUsd)} 24h vol); ${fmtUsd(totalAvail)} free borrow${multiSuffix}`;
+        if ((m.primaryBorrowAvailableUsd ?? 0) < 100000 && totalAvail >= 100000) {
+          return `${fmtUsd(totalAvail)} free${multiSuffix} (${m.primaryBorrowSymbol} $0; best ${m.bestBorrowSymbol} ${fmtUsd(m.bestBorrowAvailableUsd)} · ${m.bestBorrowApyPct ?? '—'}% APY)`;
+        }
+        return `${fmtUsd(totalAvail)} free${multiSuffix || ' ' + (m.primaryBorrowSymbol || '')} (${m.primaryBorrowUtilizationPct ?? '—'}% used · ${m.primaryBorrowApyPct ?? '—'}% APY)`;
       }
-      if (gate.status === 'BLOCKED') return m.summedPoolsReserveUsd === 0 ? 'No Solana DEX pools ($0)' : `Only ${m.exitCoverageAllPoolsPct}% exit coverage (${fmtUsd(m.summedPoolsReserveUsd)})`;
-      return `${m.exitCoverageAllPoolsPct}% exit coverage across ${m.poolsCount} Solana pool${m.poolsCount === 1 ? '' : 's'}`;
+      if (gate.status === 'BLOCKED') return m.summedPoolsReserveUsd === 0 ? 'No Solana DEX pools ($0)' : `Only ${m.exitCoverageAllPoolsPct}% seller-side exit coverage (${fmtUsd(m.summedPoolsReserveUsd)})`;
+      if (m.exemptFromDexCoverage) return `Fiat stablecoin (1:1 redemption); ${fmtUsd(m.summedPoolsReserveUsd)} seller-side pools`;
+      return `${m.exitCoverageAllPoolsPct}% seller-side coverage across ${m.poolsCount} Solana pool${m.poolsCount === 1 ? '' : 's'}`;
     }
 
     function setDeposit(v) {
@@ -1695,23 +1711,25 @@
       if (levLbl) levLbl.textContent = `${L.toFixed(1)}× (${(ltv * 100).toFixed(0)}% LTV)`;
 
       const y = currentCard.asset.assetYieldApyPct;
-      const b = e.primaryBorrowApyPct;
+      const useBestBorrow = (e.primaryBorrowAvailableUsd ?? 0) <= 0 && (e.bestBorrowAvailableUsd ?? 0) > 0;
+      const b = useBestBorrow ? (e.bestBorrowApyPct ?? e.primaryBorrowApyPct) : e.primaryBorrowApyPct;
+      const borrowSym = useBestBorrow ? (e.bestBorrowSymbol ?? e.primaryBorrowSymbol) : e.primaryBorrowSymbol;
       const hasRates = y !== null && y !== undefined && b !== null && b !== undefined;
       const netApy = hasRates ? L * y - (L - 1) * b : null;
       const yrUsd = netApy !== null ? calcDepositUsd * (netApy / 100) : null;
       const moUsd = yrUsd !== null ? yrUsd / 12 : null;
       const beRate = hasRates && L > 1 ? (L * y) / (L - 1) : null;
 
-      const freeBorrow = e.primaryBorrowAvailableUsd ?? 0;
+      const freeBorrow = e.totalBorrowAvailableUsd ?? e.primaryBorrowAvailableUsd ?? 0;
       const borrowCap = L > 1 ? Math.floor(freeBorrow / (L - 1)) : Infinity;
-      const dexBlocked = currentCard.gates.exit.status === 'BLOCKED' || x.summedPoolsReserveUsd < 25_000;
-      const dexCap = dexBlocked ? 0 : Math.floor((x.summedPoolsReserveUsd * 0.25) / L);
+      const dexBlocked = currentCard.gates.exit.status === 'BLOCKED' || (!x.exemptFromDexCoverage && x.summedPoolsReserveUsd < 25_000);
+      const dexCap = dexBlocked ? 0 : x.exemptFromDexCoverage ? Infinity : Math.floor((x.summedPoolsReserveUsd * 0.25) / L);
       const safeMax = Math.min(borrowCap, dexCap);
       const limiter = dexBlocked
         ? 'Solana DEX exit blocked'
         : safeMax === dexCap
-          ? `25% of Solana pools (${fmtUsd(x.summedPoolsReserveUsd)})`
-          : `Kamino free ${e.primaryBorrowSymbol || 'borrow'} (${fmtUsd(freeBorrow)})`;
+          ? `25% of seller-side pools (${fmtUsd(x.summedPoolsReserveUsd)})`
+          : `Kamino free borrow (${fmtUsd(freeBorrow)}${e.borrowReserves?.length > 1 ? ' across ' + e.borrowReserves.length + ' reserves' : ' ' + (borrowSym || '')})`;
 
       const liqT = x.liquidationThreshold;
       const liqDrop = L > 1 && liqT && ltv > 0 ? -((1 - ltv / liqT) * 100) : null;
@@ -1830,9 +1848,9 @@
             <div class="s">Yield ${card.asset.assetYieldApyPct != null ? card.asset.assetYieldApyPct + '%' : '—'}</div>
           </div>
           <div class="mini-box">
-            <div class="k">Exit Pools</div>
+            <div class="k">Exit Pools <span class="info-i" data-tip="Seller-side (counterparty token) liquidity across Solana DEX pools via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided pool TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}">ⓘ</span></div>
             <div class="v ${covCls(cov)}">${fmtUsd(x.metrics.summedPoolsReserveUsd)}</div>
-            <div class="s">${x.metrics.poolsCount} Solana pool${x.metrics.poolsCount === 1 ? '' : 's'}</div>
+            <div class="s">${x.metrics.poolsCount} pool${x.metrics.poolsCount === 1 ? '' : 's'} · seller side</div>
           </div>
           <div class="mini-box">
             <div class="k">Exit Liquidity</div>
@@ -1910,7 +1928,7 @@
 
         <div class="gate-list">
           <div class="gate-item"><strong>Access</strong><span class="muted">${esc(gateLine('access', a))}</span>${statusTag(a.status)}</div>
-          <div class="gate-item"><strong>Entry</strong><span class="muted">${esc(gateLine('entry', e))}</span>${statusTag(e.status)}</div>
+          <div class="gate-item" ${borrowBreakdownTip(e.metrics) ? `data-tip="${esc(borrowBreakdownTip(e.metrics))}"` : ''}><strong>Entry</strong><span class="muted">${esc(gateLine('entry', e))}${e.metrics.borrowReserves?.length > 1 ? ' ⓘ' : ''}</span>${statusTag(e.status)}</div>
           <div class="gate-item"><strong>Exit</strong><span class="muted">${esc(gateLine('exit', x))}</span>${statusTag(x.status)}</div>
         </div>
 

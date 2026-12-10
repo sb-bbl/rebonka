@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CoinGeckoClient, CoinGeckoPool, CoinGeckoTokenInfo } from '../clients/coingecko.js';
 import { KaminoClient, KaminoMarketSummary, KaminoReserveMetric } from '../clients/kamino.js';
@@ -33,6 +33,18 @@ import {
 
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const USDT_MINT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
+const FIAT_STABLE_SYMBOLS = new Set([
+  'USDC',
+  'USDT',
+  'PYUSD',
+  'USDS',
+  'USDG',
+  'EURC',
+  'USDE',
+  'CASH',
+  'AUSD',
+  'FDUSD',
+]);
 
 export interface ScanOptions {
   minCollateralUsd: number;
@@ -66,6 +78,14 @@ export interface LeaderboardRow {
   routing: string;
   primaryBorrowSymbol: string | null;
   primaryBorrowAvailableUsd: number | null;
+  totalBorrowAvailableUsd: number | null;
+  bestBorrowSymbol: string | null;
+  borrowBreakdown?: Array<{
+    symbol: string;
+    availableUsd: number;
+    borrowApyPct: number;
+    utilizationPct: number;
+  }>;
   cardHash: string;
 }
 
@@ -141,6 +161,34 @@ function getPoolPriceForMint(pool: CoinGeckoPool, mint: string): number {
 function getPoolTokenSide(pool: CoinGeckoPool, mint: string): 'base' | 'quote' {
   const quoteId = pool.relationships?.quote_token?.data?.id ?? '';
   return quoteId.endsWith(mint) ? 'quote' : 'base';
+}
+
+function getSellerSidePoolLiquidityUsd(
+  pool: CoinGeckoPool,
+  mint: string,
+  compositionMap: Map<string, CoinGeckoPool>,
+): { sellerSideUsd: number; verified: boolean } {
+  const detail = compositionMap.get(pool.attributes.address) ?? pool;
+  const baseUsdRaw = detail.attributes.base_token_liquidity_usd;
+  const quoteUsdRaw = detail.attributes.quote_token_liquidity_usd;
+  if (
+    baseUsdRaw !== undefined &&
+    baseUsdRaw !== null &&
+    quoteUsdRaw !== undefined &&
+    quoteUsdRaw !== null
+  ) {
+    const baseUsd = num(baseUsdRaw);
+    const quoteUsd = num(quoteUsdRaw);
+    const baseId = detail.relationships?.base_token?.data?.id ?? pool.relationships?.base_token?.data?.id ?? '';
+    const quoteId = detail.relationships?.quote_token?.data?.id ?? pool.relationships?.quote_token?.data?.id ?? '';
+    if (baseId.endsWith(mint)) {
+      return { sellerSideUsd: quoteUsd, verified: true };
+    }
+    if (quoteId.endsWith(mint)) {
+      return { sellerSideUsd: baseUsd, verified: true };
+    }
+  }
+  return { sellerSideUsd: num(pool.attributes.reserve_in_usd) / 2, verified: false };
 }
 
 async function mapWithConcurrency<T, R>(
@@ -298,12 +346,26 @@ export async function runKaminoScan(deps: {
 
     let pools: CoinGeckoPool[] = [];
     try {
-      const poolsEnv = await cg.getTokenPools(mint);
-      pools = [...poolsEnv.data.data].sort(
-        (a, b) => num(b.attributes.reserve_in_usd) - num(a.attributes.reserve_in_usd),
-      );
-      entryReceipts.push(poolsEnv.receipt.id);
-      exitReceipts.push(poolsEnv.receipt.id);
+      const seenPoolAddrs = new Set<string>();
+      for (let page = 1; page <= 5; page += 1) {
+        const poolsEnv = await cg.getTokenPools(mint, 'solana', page);
+        entryReceipts.push(poolsEnv.receipt.id);
+        exitReceipts.push(poolsEnv.receipt.id);
+        const batch = poolsEnv.data.data ?? [];
+        if (batch.length === 0) break;
+        let pageReserveSum = 0;
+        for (const p of batch) {
+          const addr = p.attributes.address;
+          pageReserveSum += num(p.attributes.reserve_in_usd);
+          if (!seenPoolAddrs.has(addr)) {
+            seenPoolAddrs.add(addr);
+            pools.push(p);
+          }
+        }
+        // Stop paginating once we reach the end or a page contributes negligible (<$5K) total TVL
+        if (batch.length < 20 || pageReserveSum < 5000) break;
+      }
+      pools.sort((a, b) => num(b.attributes.reserve_in_usd) - num(a.attributes.reserve_in_usd));
     } catch {
       // No pools indexed on CoinGecko
     }
@@ -371,7 +433,41 @@ export async function runKaminoScan(deps: {
     });
   });
 
-  // 7. Batch CoinGecko /simple/price for all discovered coin IDs (NAV reference)
+  // 6b. Batch-fetch exact per-side pool composition (include_composition=true)
+  // for all meaningful pools (>= $5K TVL, top 10 per mint) so exit liquidity counts ONLY
+  // the counterparty token a seller receives, not both sides of reserve_in_usd.
+  const poolCompositionMap = new Map<string, CoinGeckoPool>();
+  const poolCompReceiptByAddr = new Map<string, string>();
+  const poolAddrsToFetch = new Set<string>();
+  for (const md of mintDataMap.values()) {
+    for (const p of md.pools.slice(0, 10)) {
+      if (num(p.attributes.reserve_in_usd) >= 5000 || md.pools.length <= 3) {
+        poolAddrsToFetch.add(p.attributes.address);
+      }
+    }
+  }
+  const poolAddrChunks = chunk(Array.from(poolAddrsToFetch), 25);
+  await mapWithConcurrency(poolAddrChunks, 4, async (addrs) => {
+    try {
+      const env = await cg.getPoolsMulti(addrs, 'solana', true);
+      for (const p of env.data.data ?? []) {
+        poolCompositionMap.set(p.attributes.address, p);
+        poolCompReceiptByAddr.set(p.attributes.address, env.receipt.id);
+      }
+    } catch {
+      // Fall back to 50% conservative estimate for pools where composition failed
+    }
+  });
+  for (const md of mintDataMap.values()) {
+    for (const p of md.pools.slice(0, 10)) {
+      const rid = poolCompReceiptByAddr.get(p.attributes.address);
+      if (rid && !md.receiptIds.exit.includes(rid)) {
+        md.receiptIds.exit.push(rid);
+      }
+    }
+  }
+
+  // 7. Batch CoinGecko /simple/price for all discovered coin IDs (NAV reference, precision=full)
   const navPriceMap = new Map<string, { priceUsd: number | null; receiptId: string }>();
   const coinIdsArr = Array.from(coinIdsToFetch);
   for (const idChunk of chunk(coinIdsArr, 50)) {
@@ -647,13 +743,33 @@ export async function runKaminoScan(deps: {
       .sort((a, b) => b.supplyUsd - a.supplyUsd);
 
     const primaryBorrow = borrowReserves[0] ?? null;
+    const bestBorrow =
+      borrowReserves.length > 0
+        ? [...borrowReserves].sort((a, b) => b.availableUsd - a.availableUsd)[0]
+        : null;
+    const totalBorrowAvailableUsd =
+      borrowReserves.length > 0
+        ? borrowReserves.reduce((acc, b) => acc + b.availableUsd, 0)
+        : null;
 
-    // Pool & staleness metrics
-    const mainPool = md.pools[0];
-    const mainPoolReserveUsd = mainPool ? Math.round(num(mainPool.attributes.reserve_in_usd)) : 0;
+    // Pool & staleness metrics (using seller-side / counterparty liquidity from include_composition=true)
+    const poolSideStats = md.pools.map((p) => {
+      const side = getSellerSidePoolLiquidityUsd(p, mint, poolCompositionMap);
+      return { pool: p, sellerSideUsd: side.sellerSideUsd, verified: side.verified };
+    });
+    poolSideStats.sort((a, b) => b.sellerSideUsd - a.sellerSideUsd);
+
+    const mainPoolStat = poolSideStats[0] ?? null;
+    const mainPool = mainPoolStat?.pool ?? md.pools[0];
+    const mainPoolReserveUsd = mainPoolStat ? Math.round(mainPoolStat.sellerSideUsd) : 0;
     const summedPoolsReserveUsd = Math.round(
+      poolSideStats.reduce((acc, s) => acc + s.sellerSideUsd, 0),
+    );
+    const totalPoolTvlUsd = Math.round(
       md.pools.reduce((acc, p) => acc + num(p.attributes.reserve_in_usd), 0),
     );
+    const poolsCompositionVerified = poolSideStats.filter((s) => s.verified).length;
+    const exemptFromDexCoverage = FIAT_STABLE_SYMBOLS.has(c.reserve.liquidityToken.toUpperCase());
     const mainPool24hVolUsd = mainPool ? round2(num(mainPool.attributes.volume_usd.h24)) : 0;
     const total24hVolUsd = round2(
       md.pools.reduce((acc, p) => acc + num(p.attributes.volume_usd.h24), 0),
@@ -732,10 +848,20 @@ export async function runKaminoScan(deps: {
       primaryBorrowAvailableUsd: primaryBorrow?.availableUsd ?? null,
       primaryBorrowUtilizationPct: primaryBorrow?.utilizationPct ?? null,
       primaryBorrowApyPct: primaryBorrow?.borrowApyPct ?? null,
-      loopCapacityAtMaxLtvUsd: primaryBorrow?.loopCapacityAtMaxLtvUsd ?? null,
-      netLoopApyAtMaxLtvPct: primaryBorrow?.netLoopApyAtMaxLtvPct ?? null,
+      totalBorrowAvailableUsd,
+      bestBorrowSymbol: bestBorrow?.symbol ?? null,
+      bestBorrowAvailableUsd: bestBorrow?.availableUsd ?? null,
+      bestBorrowUtilizationPct: bestBorrow?.utilizationPct ?? null,
+      bestBorrowApyPct: bestBorrow?.borrowApyPct ?? null,
+      loopCapacityAtMaxLtvUsd:
+        totalBorrowAvailableUsd !== null
+          ? loopCapacityUsd(totalBorrowAvailableUsd, maxLev)
+          : primaryBorrow?.loopCapacityAtMaxLtvUsd ?? null,
+      netLoopApyAtMaxLtvPct:
+        (bestBorrow && bestBorrow.availableUsd > 0 ? bestBorrow : primaryBorrow)
+          ?.netLoopApyAtMaxLtvPct ?? null,
       breakEvenBorrowApyPct: primaryBorrow?.breakEvenBorrowApyPct ?? null,
-      borrowReserves: borrowReserves.slice(0, 5),
+      borrowReserves: borrowReserves.slice(0, 8),
     };
 
     const exitMetrics: ExitMetrics = {
@@ -746,6 +872,9 @@ export async function runKaminoScan(deps: {
       mainPoolAddress: mainPool?.attributes.address ?? null,
       mainPoolReserveUsd,
       summedPoolsReserveUsd,
+      totalPoolTvlUsd,
+      poolsCompositionVerified,
+      exemptFromDexCoverage,
       exitCoverageMainPoolPct: exitCoveragePct(mainPoolReserveUsd, collateralUsd),
       exitCoverageAllPoolsPct: exitCoveragePct(summedPoolsReserveUsd, collateralUsd),
       collateralToMainPoolMultiple:
@@ -832,6 +961,14 @@ export async function runKaminoScan(deps: {
     routing: card.routing,
     primaryBorrowSymbol: card.gates.entry.metrics.primaryBorrowSymbol,
     primaryBorrowAvailableUsd: card.gates.entry.metrics.primaryBorrowAvailableUsd,
+    totalBorrowAvailableUsd: card.gates.entry.metrics.totalBorrowAvailableUsd ?? card.gates.entry.metrics.primaryBorrowAvailableUsd,
+    bestBorrowSymbol: card.gates.entry.metrics.bestBorrowSymbol ?? card.gates.entry.metrics.primaryBorrowSymbol,
+    borrowBreakdown: card.gates.entry.metrics.borrowReserves.map((b) => ({
+      symbol: b.symbol,
+      availableUsd: b.availableUsd,
+      borrowApyPct: b.borrowApyPct,
+      utilizationPct: b.utilizationPct,
+    })),
     cardHash: card.cardHash,
   }));
 
@@ -871,12 +1008,34 @@ export async function runKaminoScan(deps: {
     mkdirSync(options.persistOutDir, { recursive: true });
     const cardsDir = join(options.persistOutDir, 'cards');
     mkdirSync(cardsDir, { recursive: true });
+    const lbPath = join(options.persistOutDir, 'leaderboard.json');
     if (!options.symbolFilter && !options.mintFilter && !options.marketFilter) {
       writeFileSync(
-        join(options.persistOutDir, 'leaderboard.json'),
+        lbPath,
         JSON.stringify({ ...report, cards: undefined }, null, 2),
         'utf8',
       );
+    } else if (existsSync(lbPath)) {
+      // Keep leaderboard.json synced when a single card is refreshed via --deep
+      try {
+        const existing = JSON.parse(readFileSync(lbPath, 'utf8')) as Omit<LeaderboardReport, 'cards'>;
+        const byId = new Map(leaderboard.map((r) => [r.cardId, r]));
+        existing.leaderboard = existing.leaderboard.map((row) => {
+          const updated = byId.get(row.cardId);
+          return updated ? { ...updated, rank: row.rank } : row;
+        });
+        existing.counts = {
+          blocked: existing.leaderboard.filter((r) => r.routing === 'BLOCKED').length,
+          watch: existing.leaderboard.filter((r) => r.routing === 'WATCH').length,
+          humanReview: existing.leaderboard.filter((r) => r.routing === 'HUMAN_REVIEW').length,
+          staleQuotes: existing.leaderboard.filter((r) => r.isStale).length,
+          authorityDiscrepancies: existing.counts.authorityDiscrepancies,
+          authoritiesNotReported: existing.counts.authoritiesNotReported,
+        };
+        writeFileSync(lbPath, JSON.stringify(existing, null, 2), 'utf8');
+      } catch {
+        // Ignore leaderboard sync error
+      }
     }
     for (const card of cards) {
       const safeName = card.cardId.replace(/[^a-zA-Z0-9_-]/g, '_');
