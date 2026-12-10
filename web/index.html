@@ -109,12 +109,12 @@
     .top-nav {
       display: inline-flex; align-items: center; gap: 26px;
     }
-    .top-nav button {
+    .top-nav button, .top-nav a {
       background: transparent; border: 0; padding: 6px 2px;
       color: var(--muted); font-size: 13.5px; font-weight: 500;
-      cursor: pointer; transition: color 0.15s;
+      cursor: pointer; transition: color 0.15s; text-decoration: none;
     }
-    .top-nav button:hover { color: var(--text); }
+    .top-nav button:hover, .top-nav a:hover { color: var(--text); }
     .top-nav button.active { color: var(--sage); font-weight: 600; }
 
     .header-right {
@@ -699,12 +699,13 @@
 
   <!-- FLOATING BACKYARD-STYLE HEADER -->
   <header>
-    <a class="brand-pill" href="/landing" title="Back to the home page">rebonka</a>
+    <a class="brand-pill" href="/" title="Back to the home page">rebonka</a>
 
     <nav class="top-nav" role="tablist">
       <button type="button" class="active" data-section="markets">Markets</button>
       <button type="button" data-section="chains" hidden>Matryoshka</button>
       <button type="button" data-section="replay">90d Replay</button>
+      <a href="/docs">Docs</a>
     </nav>
 
     <div class="header-right">

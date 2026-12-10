@@ -168,7 +168,9 @@ function sendJson(res: ServerResponse, status: number, payload: unknown) {
 }
 
 const STATIC_PAGES: Record<string, string> = {
-  '/landing': 'landing.html',
+  '/': 'landing.html',
+  '/index.html': 'landing.html',
+  '/app': 'index.html',
   '/docs': 'docs.html',
 };
 
@@ -309,18 +311,13 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
   if (!checkBasicAuth(req, res)) return;
 
-  if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    const htmlPath = join(WEB_DIR, 'index.html');
-    if (!existsSync(htmlPath)) {
-      res.writeHead(404);
-      res.end('web/index.html not found');
-      return;
-    }
-    sendHtml(res, readFileSync(htmlPath, 'utf8'));
+  if (req.method === 'GET' && pathname === '/landing') {
+    res.writeHead(302, { location: '/' });
+    res.end();
     return;
   }
 
-  // Static pages next to the scanner: landing page and documentation.
+  // Static pages: landing at /, scanner at /app, documentation at /docs.
   const staticPage = STATIC_PAGES[pathname];
   if (req.method === 'GET' && staticPage) {
     const pagePath = join(WEB_DIR, staticPage);

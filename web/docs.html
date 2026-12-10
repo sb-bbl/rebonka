@@ -76,7 +76,7 @@
 <body>
   <div class="top">
     <div class="top-in">
-      <a class="brand" href="/landing">rebonka</a>
+      <a class="brand" href="/">rebonka</a>
       <nav>
         <a href="#gates">Gates</a>
         <a href="#exit-coverage">Exit coverage</a>
@@ -87,7 +87,7 @@
         <a href="#solana">Solana</a>
         <a href="#run">Run it</a>
       </nav>
-      <a class="cta" href="/">Open the scanner</a>
+      <a class="cta" href="/app">Open the scanner</a>
     </div>
   </div>
 
@@ -113,7 +113,7 @@
         <tr><td>Access</td><td>Transfers paused now</td><td>yes</td><td></td></tr>
         <tr><td>Access</td><td>Pause authority, permanent delegate, mint or freeze authority</td><td></td><td>present</td></tr>
         <tr><td>Access</td><td>Top-10 holders</td><td></td><td class="mono">≥ 90%</td></tr>
-        <tr><td>Entry</td><td>Free borrow liquidity</td><td class="mono">&lt; $100K</td><td class="mono">&lt; $1M</td></tr>
+        <tr><td>Entry</td><td>Free borrow liquidity (all active market reserves)</td><td class="mono">&lt; $100K</td><td class="mono">&lt; $1M</td></tr>
         <tr><td>Entry</td><td>Borrow utilization</td><td class="mono">≥ 98%</td><td class="mono">≥ 90%</td></tr>
         <tr><td>Entry</td><td>Pool price vs reference (active pool)</td><td class="mono">≥ 3%</td><td class="mono">≥ 0.5%</td></tr>
         <tr><td>Exit</td><td>Exit coverage</td><td class="mono">&lt; 1%</td><td class="mono">&lt; 25%</td></tr>
@@ -126,8 +126,8 @@
   <section class="row" id="exit-coverage"><div class="row-in">
     <h2>Exit coverage</h2>
     <div>
-      <p><b>Solana DEX pool reserves ÷ collateral deposited on Kamino.</b> It answers how much of the collateral the on-chain market could absorb if holders had to sell.</p>
-      <p>Pool reserves come from CoinGecko's onchain pools endpoint for the token; collateral comes from the Kamino reserve. A Jupiter sell quote at the requested size then prices a real exit, so a large pool with a poor route still shows up.</p>
+      <p><b>Seller-side Solana DEX liquidity ÷ collateral deposited on Kamino.</b> It answers how much of the collateral the on-chain market could absorb if holders had to sell.</p>
+      <p>Pool lists are paginated from CoinGecko's onchain pools endpoint and enriched with <code>include_composition=true</code> so only the counterparty token a seller actually receives is counted (never both sides of <code>reserve_in_usd</code>). Collateral comes from the Kamino reserve, and a Jupiter sell quote at the requested size prices an executable exit.</p>
     </div>
   </div></section>
 
@@ -165,11 +165,12 @@
         <tr><th>Endpoint</th><th>Feeds</th></tr>
         <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/info</td><td>Access: holders, concentration, score</td></tr>
         <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/top_holders</td><td>Access: top holders</td></tr>
-        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/pools</td><td>Exit: pool reserves, volume. Entry: pool price</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/tokens/{mint}/pools</td><td>Exit: paginated pool discovery, volume. Entry: pool price</td></tr>
+        <tr><td class="mono">/onchain/networks/solana/pools/multi/{pools}?include_composition=true</td><td>Exit: exact seller-side (counterparty token) pool liquidity</td></tr>
         <tr><td class="mono">/onchain/networks/solana/pools/{pool}/trades</td><td>Entry: last trade time for the stale check</td></tr>
         <tr><td class="mono">/onchain/networks/solana/pools/{pool}/ohlcv/day</td><td>Exit: 90-day worst single-day wick</td></tr>
         <tr><td class="mono">/onchain/simple/networks/solana/token_price</td><td>Entry: on-chain price</td></tr>
-        <tr><td class="mono">/simple/price</td><td>Entry: reference price by coin id</td></tr>
+        <tr><td class="mono">/simple/price?precision=full</td><td>Entry: full-precision reference price by coin id</td></tr>
         <tr><td class="mono">/global</td><td>Market context in the header</td></tr>
       </table></div>
     </div>
@@ -199,7 +200,7 @@ pnpm ui                     <i># scanner at http://localhost:3000</i></pre>
 
   <footer>
     <span>rebonka · Powered by CoinGecko API</span>
-    <span><a href="/landing">Home</a> · <a href="https://github.com/sb-bbl/rebonka">Repository</a></span>
+    <span><a href="/">Home</a> · <a href="/app">Scanner</a> · <a href="https://github.com/sb-bbl/rebonka">Repository</a></span>
   </footer>
 </body>
 </html>
