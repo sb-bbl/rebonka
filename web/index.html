@@ -612,6 +612,21 @@
       padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px;
     }
     .gate-item:last-child { border-bottom: 0; }
+    .reserves { border-bottom: 1px solid var(--border); }
+    .reserves > summary {
+      list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    }
+    .reserves > summary::-webkit-details-marker { display: none; }
+    .reserves > summary::before { content: '+'; color: var(--sage); width: 10px; }
+    .reserves[open] > summary::before { content: '\2212'; }
+    .reserves > summary:hover { color: var(--text); }
+    .reserves table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    .reserves th { text-align: right; font-weight: 400; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); padding: 4px 14px; }
+    .reserves td { text-align: right; padding: 6px 14px; border-top: 1px solid var(--border); color: var(--muted); }
+    .reserves th:first-child, .reserves td:first-child { text-align: left; color: var(--text); }
+    .reserves td.zero { color: var(--red); }
+    .reserves td.has { color: var(--text); }
     .gate-title strong { display: block; font-size: 12.5px; color: var(--text); }
     .gate-title small { display: block; font-size: 10.5px; color: var(--dim); margin-top: 1px; }
 
@@ -1605,6 +1620,38 @@
       return 'All borrow reserves in this Kamino market: ' + list.map((b) => `${b.symbol} ${fmtUsd(b.availableUsd)} free (${b.borrowApyPct}% APY, ${b.utilizationPct}% used)`).join(' · ');
     }
 
+    function poolsEstimated(xMetrics) {
+      if (xMetrics.poolsCompositionVerified == null) return 0;
+      return Math.max(0, (xMetrics.poolsCount || 0) - xMetrics.poolsCompositionVerified);
+    }
+
+    function poolsNote(xMetrics) {
+      const n = xMetrics.poolsCount || 0;
+      const est = poolsEstimated(xMetrics);
+      if (est === 0) return `${n} pool${n === 1 ? '' : 's'} · seller side`;
+      return `${xMetrics.poolsCompositionVerified} exact + ${est} est. pools`;
+    }
+
+    function borrowReservesHtml(eMetrics) {
+      const list = [...(eMetrics?.borrowReserves || [])].sort((p, q) => (q.availableUsd || 0) - (p.availableUsd || 0));
+      if (list.length < 2) return '';
+      const total = list.reduce((sum, b) => sum + (b.availableUsd || 0), 0);
+      const rows = list.map((b) => `
+              <tr>
+                <td>${esc(b.symbol)}</td>
+                <td class="${(b.availableUsd || 0) > 0 ? 'has' : 'zero'}">${fmtUsd(b.availableUsd || 0)}</td>
+                <td>${b.utilizationPct ?? '—'}%</td>
+                <td>${b.borrowApyPct ?? '—'}%</td>
+              </tr>`).join('');
+      return `
+          <details class="reserves">
+            <summary>${list.length} borrow reserves in this market · ${fmtUsd(total)} free in total</summary>
+            <table>
+              <tr><th>Asset</th><th>Free to borrow</th><th>Used</th><th>Borrow APY</th></tr>${rows}
+            </table>
+          </details>`;
+    }
+
     function gateLine(kind, gate) {
       const m = gate.metrics;
       if (kind === 'access') {
@@ -1895,9 +1942,9 @@
             <div class="s">Yield ${card.asset.assetYieldApyPct != null ? card.asset.assetYieldApyPct + '%' : '—'}</div>
           </div>
           <div class="mini-box">
-            <div class="k">Exit Pools <span class="info-i" data-tip="Seller-side (counterparty token) liquidity across Solana DEX pools via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided pool TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}">ⓘ</span></div>
+            <div class="k">Exit Pools <span class="info-i" data-tip="Seller-side (counterparty token) liquidity across Solana DEX pools via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided pool TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}${poolsEstimated(x.metrics) > 0 ? ' The ' + x.metrics.poolsCompositionVerified + ' largest pools are measured exactly; the other ' + poolsEstimated(x.metrics) + ' are counted at half their total value.' : ''}">ⓘ</span></div>
             <div class="v ${covCls(cov)}">${fmtUsd(x.metrics.summedPoolsReserveUsd)}</div>
-            <div class="s">${x.metrics.poolsCount} pool${x.metrics.poolsCount === 1 ? '' : 's'} · seller side</div>
+            <div class="s">${poolsNote(x.metrics)}</div>
           </div>
           <div class="mini-box">
             <div class="k">Exit Coverage <span class="info-i" data-tip="Seller-side Solana DEX pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></div>
@@ -1912,11 +1959,11 @@
             <span class="muted">${esc(gateLine('access', a))}</span>
             ${statusTag(a.status)}
           </div>
-          <div class="gate-item" ${borrowBreakdownTip(e.metrics) ? `data-tip="${esc(borrowBreakdownTip(e.metrics))}"` : ''}>
+          <div class="gate-item">
             <div class="gate-title"><strong>2. Entry</strong><small>Borrow &amp; price</small></div>
-            <span class="muted">${esc(gateLine('entry', e))}${e.metrics.borrowReserves?.length > 1 ? ' ⓘ' : ''}</span>
+            <span class="muted">${esc(gateLine('entry', e))}</span>
             ${statusTag(e.status)}
-          </div>
+          </div>${borrowReservesHtml(e.metrics)}
           <div class="gate-item">
             <div class="gate-title"><strong>3. Exit</strong><small>Sell into USDC</small></div>
             <span class="muted">${esc(gateLine('exit', x))}</span>
