@@ -477,7 +477,28 @@
       padding: 15px 16px; border-radius: 12px;
       background: var(--card); border: 1px solid var(--border);
     }
-    .calc-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px; }
+    .sim-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .sim-tabs {
+      display: inline-flex; padding: 3px; border-radius: 9px;
+      background: var(--bg); border: 1px solid var(--border); gap: 2px;
+    }
+    .sim-tab {
+      background: transparent; border: 0; color: var(--muted);
+      padding: 5px 11px; border-radius: 6px; font-size: 11.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .sim-tab:hover { color: var(--text); }
+    .sim-tab.active { background: var(--sage-bg); color: var(--sage); font-weight: 600; }
+    .pos-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 11px; border-radius: 8px; margin-bottom: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-size: 11.5px; color: var(--muted); font-family: var(--mono);
+    }
+    .pos-strip strong { color: var(--text); font-weight: 600; }
+    .calc-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 10px; }
     .ctrl-box {
       padding: 10px 12px; border-radius: 9px;
       background: var(--bg); border: 1px solid var(--border);
@@ -587,10 +608,12 @@
       border-radius: 12px; border: 1px solid var(--border); overflow: hidden; background: var(--card);
     }
     .gate-item {
-      display: grid; grid-template-columns: 88px 1fr auto; gap: 10px; align-items: center;
+      display: grid; grid-template-columns: 116px 1fr auto; gap: 10px; align-items: center;
       padding: 11px 14px; border-bottom: 1px solid var(--border); font-size: 12.5px;
     }
     .gate-item:last-child { border-bottom: 0; }
+    .gate-title strong { display: block; font-size: 12.5px; color: var(--text); }
+    .gate-title small { display: block; font-size: 10.5px; color: var(--dim); margin-top: 1px; }
 
     .jup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .jup-box {
@@ -1496,9 +1519,21 @@
     }
 
     // ==================== SLIDE-OVER INSPECTOR DRAWER ====================
+    let simTab = 'sizing';
+    function setSimTab(tab) {
+      simTab = tab;
+      document.querySelectorAll('#simTabs .sim-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      const sizingEl = document.getElementById('simPaneSizing');
+      const shockEl = document.getElementById('simPaneShock');
+      if (sizingEl) sizingEl.style.display = tab === 'sizing' ? '' : 'none';
+      if (shockEl) shockEl.style.display = tab === 'shock' ? '' : 'none';
+    }
+
     async function openDrawer(cardId) {
       document.getElementById('drawerBackdrop').classList.add('open');
       document.getElementById('drawer').classList.add('open');
+      const bodyEl = document.getElementById('drawerBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
 
       const res = await fetch('/api/cards/' + encodeURIComponent(cardId));
       currentCard = await res.json();
@@ -1507,6 +1542,7 @@
       const matchedRow = lbData?.leaderboard?.find((r) => r.cardId === cardId);
       collatShockPct = mktShockEnabled && matchedRow ? getSymbolShock(matchedRow.symbol) : 0;
       borrowShockPct = mktShockEnabled && matchedRow?.primaryBorrowSymbol ? getSymbolShock(matchedRow.primaryBorrowSymbol) : 0;
+      simTab = (collatShockPct !== 0 || borrowShockPct !== 0) ? 'shock' : 'sizing';
       renderDrawer(currentCard);
       renderTable();
 
@@ -1716,13 +1752,19 @@
       const freeBorrow = e.totalBorrowAvailableUsd ?? e.primaryBorrowAvailableUsd ?? 0;
       const borrowCap = L > 1 ? Math.floor(freeBorrow / (L - 1)) : Infinity;
       const dexBlocked = currentCard.gates.exit.status === 'BLOCKED' || (!x.exemptFromDexCoverage && x.summedPoolsReserveUsd < 25_000);
+      const accessBlocked = currentCard.gates.access.status === 'BLOCKED';
+      const entryBlocked = currentCard.gates.entry.status === 'BLOCKED';
       const dexCap = dexBlocked ? 0 : x.exemptFromDexCoverage ? Infinity : Math.floor((x.summedPoolsReserveUsd * 0.25) / L);
-      const safeMax = Math.min(borrowCap, dexCap);
+      const safeMax = (accessBlocked || entryBlocked || dexBlocked) ? 0 : Math.min(borrowCap, dexCap);
       const limiter = dexBlocked
         ? 'Solana DEX exit blocked'
-        : safeMax === dexCap
-          ? `25% of seller-side pools (${fmtUsd(x.summedPoolsReserveUsd)})`
-          : `Kamino free borrow (${fmtUsd(freeBorrow)}${e.borrowReserves?.length > 1 ? ' across ' + e.borrowReserves.length + ' reserves' : ' ' + (borrowSym || '')})`;
+        : accessBlocked
+          ? 'Blocked on Access (Token-2022 restriction)'
+          : entryBlocked
+            ? `Entry blocked (free borrow ${fmtUsd(freeBorrow)} < $100K)`
+            : safeMax === dexCap
+              ? `25% of seller-side pools (${fmtUsd(x.summedPoolsReserveUsd)})`
+              : `Kamino free borrow (${fmtUsd(freeBorrow)}${e.borrowReserves?.length > 1 ? ' across ' + e.borrowReserves.length + ' reserves' : ' ' + (borrowSym || '')})`;
 
       const liqT = x.liquidationThreshold;
       const liqDrop = L > 1 && liqT && ltv > 0 ? -((1 - ltv / liqT) * 100) : null;
@@ -1748,44 +1790,56 @@
 
       let alert = '';
       if (currentCard.routing === 'BLOCKED') {
-        alert = `<div class="alert-note bad"><strong>Blocked:</strong> Paper yield shows ${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : 'positive APY'}, but safe deposit cap is $0 (${esc(limiter)}).</div>`;
+        const profitClause = yrUsd !== null && yrUsd > 0
+          ? `Paper yield looks like ${fmtSigned(yrUsd)}/yr, but safe deposit cap is $0`
+          : yrUsd !== null && yrUsd < 0
+            ? `Looping loses ${fmtExact(Math.abs(yrUsd))}/yr at ${L.toFixed(1)}× and safe deposit cap is $0`
+            : `Safe deposit cap is $0`;
+        alert = `<div class="alert-note bad"><strong>Do not enter:</strong> ${profitClause} (${esc(limiter)}).</div>`;
       } else if (hasRates && L > 1 && b > y) {
-        alert = `<div class="alert-note warn"><strong>Borrow costs more than yield:</strong> ${esc(e.primaryBorrowSymbol || 'Borrow')} (${b}%) &gt; asset yield (${y}%). Holding at 1.0× earns more than looping.</div>`;
+        alert = `<div class="alert-note warn"><strong>Borrow costs more than yield:</strong> ${esc(borrowSym || 'Borrow')} (${b}%) &gt; asset yield (${y}%). Holding at 1.0× earns more than looping.</div>`;
       } else if (Number.isFinite(safeMax) && calcDepositUsd > safeMax) {
-        alert = `<div class="alert-note warn"><strong>Deposit exceeds safe cap:</strong> ${fmtExact(calcDepositUsd)} &gt; ${fmtExact(safeMax)} cap (${esc(limiter)}).</div>`;
+        alert = `<div class="alert-note warn"><strong>Size too large:</strong> ${fmtExact(calcDepositUsd)} exceeds safe cap of ${fmtExact(safeMax)} (${esc(limiter)}).</div>`;
       }
+
+      const posStrip = document.getElementById('posStrip');
+      if (posStrip) {
+        posStrip.innerHTML = L <= 1
+          ? `<span>Total: <strong>${fmtUsd(posUsd)}</strong> (${fmtUsd(calcDepositUsd)} yours · no debt)</span><span>0% LTV</span>`
+          : `<span>Total: <strong>${fmtUsd(posUsd)}</strong> (${fmtUsd(calcDepositUsd)} + ${fmtUsd(debtUsd)} ${esc(borrowSym || 'debt')})</span><span>LTV <strong>${(ltv * 100).toFixed(0)}%</strong> / ${liqT ? (liqT * 100).toFixed(0) + '% liq' : '—'}</span>`;
+      }
+
+      const profitSub = moUsd !== null
+        ? `${fmtSigned(moUsd)}/mo · ${netApy.toFixed(2)}% net APY${L > 1 && beRate !== null ? ` (breaks even at ${beRate.toFixed(1)}% borrow)` : ''}`
+        : loading ? 'Fetching live APY…' : '—';
+
+      const liqSub = L <= 1
+        ? 'No debt, cannot be liquidated'
+        : liqDrop !== null
+          ? `Liquidated if ${esc(currentCard.asset.symbol)} drops ${Math.abs(liqDrop).toFixed(1)}%`
+          : '—';
 
       out.innerHTML = `
         <div class="calc-grid">
           <div class="cm">
-            <div class="k">Est. Profit (Year / Month) <span class="info-i" data-tip="Deposit × (L × Yield − (L − 1) × Borrow APY).">ⓘ</span></div>
-            <div class="v ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : loading ? 'Loading…' : '—'}</div>
-            <div class="s">${moUsd !== null ? `${fmtSigned(moUsd)}/mo · ${netApy.toFixed(2)}% Net APY` : loading ? 'Fetching live APY…' : '—'}</div>
-          </div>
-          <div class="cm">
-            <div class="k">Safe Max Deposit (${L.toFixed(1)}×) <span class="info-i" data-tip="Min of Kamino free borrow capacity and 25% of Solana exit pool depth.">ⓘ</span></div>
+            <div class="k">Safe Max Deposit <span class="info-i" data-tip="Lowest of Kamino free borrow capacity and 25% of seller-side Solana exit pools at ${L.toFixed(1)}× leverage.">ⓘ</span></div>
             <div class="v ${safeMax === 0 ? 'c-red' : calcDepositUsd > safeMax ? 'c-amber' : 'c-green'}">${Number.isFinite(safeMax) ? fmtExact(safeMax) : 'Uncapped'}</div>
             <div class="s">${esc(limiter)}</div>
           </div>
           <div class="cm">
-            <div class="k">Position Size &amp; Debt <span class="info-i" data-tip="Total collateral = Deposit × L; Debt = Deposit × (L − 1).">ⓘ</span></div>
-            <div class="v">${fmtExact(posUsd)}</div>
-            <div class="s">${fmtExact(calcDepositUsd)} equity + ${fmtExact(debtUsd)} ${esc(e.primaryBorrowSymbol || 'debt')}</div>
+            <div class="k">Est. Net Profit / Yr <span class="info-i" data-tip="Deposit × (Leverage × Asset Yield − (Leverage − 1) × Borrow APY). Current borrow: ${b ?? '—'}%, yield: ${y ?? '—'}%.">ⓘ</span></div>
+            <div class="v ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : loading ? 'Loading…' : '—'}</div>
+            <div class="s">${profitSub}</div>
           </div>
           <div class="cm">
-            <div class="k">Instant Exit Impact ($) <span class="info-i" data-tip="Live Jupiter sell quote impact vs CoinGecko NAV for your full position.">ⓘ</span></div>
+            <div class="k">Exit Cost at ${fmtUsd(posUsd)} <span class="info-i" data-tip="Live Jupiter sell quote impact vs CoinGecko NAV for exiting your full ${fmtExact(posUsd)} position into USDC.">ⓘ</span></div>
             <div class="v ${exitCls}">${exitVal}</div>
             <div class="s">${esc(exitSub)}</div>
           </div>
           <div class="cm">
-            <div class="k">Break-Even Borrow <span class="info-i" data-tip="(L × Yield) ÷ (L − 1). Borrow APY above this level loses money.">ⓘ</span></div>
-            <div class="v">${L <= 1 ? 'No debt' : beRate !== null ? beRate.toFixed(2) + '%' : '—'}</div>
-            <div class="s">${L <= 1 ? '1.0× hold' : beRate !== null ? `Current ${b}% · cushion ${(beRate - b).toFixed(2)}%` : '—'}</div>
-          </div>
-          <div class="cm">
-            <div class="k">Liquidation Buffer <span class="info-i" data-tip="Collateral drop that hits Kamino's liquidation threshold (${liqT ? (liqT*100).toFixed(0)+'%' : '—'}).">ⓘ</span></div>
-            <div class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'No liq' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : loading ? 'Loading…' : '—'}</div>
-            <div class="s">${L <= 1 ? 'Zero debt' : liqT ? `LTV ${(ltv*100).toFixed(0)}% vs ${(liqT*100).toFixed(0)}%` : '—'}</div>
+            <div class="k">Drop to Liquidation <span class="info-i" data-tip="How far ${esc(currentCard.asset.symbol)} can fall before hitting Kamino's ${liqT ? (liqT*100).toFixed(0)+'%' : '—'} liquidation LTV.">ⓘ</span></div>
+            <div class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'Safe (1×)' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : loading ? 'Loading…' : '—'}</div>
+            <div class="s">${liqSub}</div>
           </div>
         </div>
         ${alert}
@@ -1846,17 +1900,41 @@
             <div class="s">${x.metrics.poolsCount} pool${x.metrics.poolsCount === 1 ? '' : 's'} · seller side</div>
           </div>
           <div class="mini-box">
-            <div class="k">Exit Liquidity</div>
+            <div class="k">Exit Coverage <span class="info-i" data-tip="Seller-side Solana DEX pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></div>
             <div class="v ${covCls(cov)}">${covStr}</div>
-            <div class="s">${x.metrics.collateralToMainPoolMultiple ? x.metrics.collateralToMainPoolMultiple + '× pool' : '—'}</div>
+            <div class="s">${x.metrics.collateralToMainPoolMultiple ? x.metrics.collateralToMainPoolMultiple + '× main pool' : '—'}</div>
           </div>
         </div>
 
-        <div class="calc-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:13px;">Position &amp; Risk Simulator</strong>
-            <span class="dim" style="font-size:11px;">Hover ⓘ for formula</span>
+        <div class="gate-list">
+          <div class="gate-item">
+            <div class="gate-title"><strong>1. Access</strong><small>Hold &amp; transfer</small></div>
+            <span class="muted">${esc(gateLine('access', a))}</span>
+            ${statusTag(a.status)}
           </div>
+          <div class="gate-item" ${borrowBreakdownTip(e.metrics) ? `data-tip="${esc(borrowBreakdownTip(e.metrics))}"` : ''}>
+            <div class="gate-title"><strong>2. Entry</strong><small>Borrow &amp; price</small></div>
+            <span class="muted">${esc(gateLine('entry', e))}${e.metrics.borrowReserves?.length > 1 ? ' ⓘ' : ''}</span>
+            ${statusTag(e.status)}
+          </div>
+          <div class="gate-item">
+            <div class="gate-title"><strong>3. Exit</strong><small>Sell into USDC</small></div>
+            <span class="muted">${esc(gateLine('exit', x))}</span>
+            ${statusTag(x.status)}
+          </div>
+        </div>
+
+        ${jupHtml}
+
+        <div class="calc-panel">
+          <div class="sim-head">
+            <strong style="font-size:13px;">Position Simulator</strong>
+            <div class="sim-tabs" id="simTabs">
+              <button type="button" class="sim-tab ${simTab === 'sizing' ? 'active' : ''}" data-tab="sizing" onclick="setSimTab('sizing')">Sizing &amp; Yield</button>
+              <button type="button" class="sim-tab ${simTab === 'shock' ? 'active' : ''}" data-tab="shock" onclick="setSimTab('shock')">Price Shock</button>
+            </div>
+          </div>
+
           <div class="calc-inputs">
             <div class="ctrl-box">
               <div style="font-size:11px;color:var(--muted);">Your Deposit (USD)</div>
@@ -1874,58 +1952,49 @@
               <div class="mono dim" style="display:flex;justify-content:space-between;font-size:10px;"><span>1.0× Hold</span><span>Max ${maxLev}×</span></div>
             </div>
           </div>
-          <div id="calcOut"></div>
-        </div>
 
-        <!-- KAMINO-STYLE IMPACT / PRICE SHOCK SIMULATOR -->
-        <div class="shock-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong style="font-size:13px;" data-tip="Inspired by Kamino's Impact Simulator: drag price shocks to see exact Net Value, PnL, when you get liquidated, AND whether Solana DEX pools let you self-exit in time.">
-              Impact Simulator (Price Shock) ⓘ
-            </strong>
-            <div class="shock-presets" style="margin:0;">
-              <button type="button" class="preset-btn" onclick="setShock(0, 0)">0%</button>
+          <div class="pos-strip" id="posStrip"></div>
+
+          <div id="simPaneSizing" style="${simTab === 'sizing' ? '' : 'display:none;'}">
+            <div id="calcOut"></div>
+          </div>
+
+          <div id="simPaneShock" style="${simTab === 'shock' ? '' : 'display:none;'}">
+            <div class="shock-presets" style="margin:2px 0 8px;">
+              <button type="button" class="preset-btn" onclick="setShock(0, 0)">Reset 0%</button>
               <button type="button" class="preset-btn" onclick="setShock(-10, 0)">−10%</button>
               <button type="button" class="preset-btn" onclick="setShock(-20, 0)">−20%</button>
               <button type="button" class="preset-btn" onclick="setShock(-35, 0)">−35%</button>
               ${x.metrics.worstSingleDayWickPct != null ? `<button type="button" class="preset-btn active" onclick="setShock(${Math.round(x.metrics.worstSingleDayWickPct)}, 0)" data-tip="Applies this token's real worst single-day wick over the last 90 days from CoinGecko OHLCV.">90d Wick (${x.metrics.worstSingleDayWickPct}%)</button>` : ''}
             </div>
-          </div>
 
-          <div class="shock-row">
-            <div style="display:flex;align-items:center;gap:7px;">
-              ${tokenIconHtml(card.asset.symbol, card.asset.imageUrl, 'sm')}
-              <div><div style="font-weight:600;font-size:12px;">${esc(card.asset.symbol)}</div><div class="dim" style="font-size:10px;">Collateral</div></div>
+            <div class="shock-row">
+              <div style="display:flex;align-items:center;gap:7px;">
+                ${tokenIconHtml(card.asset.symbol, card.asset.imageUrl, 'sm')}
+                <div><div style="font-weight:600;font-size:12px;">${esc(card.asset.symbol)}</div><div class="dim" style="font-size:10px;">Collateral</div></div>
+              </div>
+              <div class="shock-slider-wrap">
+                <input id="shockCollatSlider" type="range" min="-60" max="60" step="1" value="${collatShockPct}" oninput="setShock(this.value, null)" />
+                <div class="shock-ticks"><span>-60%</span><span>0%</span><span>+60%</span></div>
+              </div>
+              <div class="shock-val muted" id="shockCollatLbl">0%</div>
             </div>
-            <div class="shock-slider-wrap">
-              <input id="shockCollatSlider" type="range" min="-60" max="60" step="1" value="${collatShockPct}" oninput="setShock(this.value, null)" />
-              <div class="shock-ticks"><span>-60%</span><span>0%</span><span>+60%</span></div>
-            </div>
-            <div class="shock-val muted" id="shockCollatLbl">0%</div>
-          </div>
 
-          <div class="shock-row">
-            <div style="display:flex;align-items:center;gap:7px;">
-              <span class="token-avatar sm" style="background:var(--card-tint);color:var(--muted)">${esc((e.metrics.primaryBorrowSymbol || 'USD').slice(0, 3))}</span>
-              <div><div style="font-weight:600;font-size:12px;">${esc(e.metrics.primaryBorrowSymbol || 'Debt')}</div><div class="dim" style="font-size:10px;">Borrowed</div></div>
+            <div class="shock-row">
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="token-avatar sm" style="background:var(--card-tint);color:var(--muted)">${esc((e.metrics.primaryBorrowSymbol || 'USD').slice(0, 3))}</span>
+                <div><div style="font-weight:600;font-size:12px;">${esc(e.metrics.primaryBorrowSymbol || 'Debt')}</div><div class="dim" style="font-size:10px;">Borrowed</div></div>
+              </div>
+              <div class="shock-slider-wrap">
+                <input id="shockBorrowSlider" type="range" min="-40" max="40" step="1" value="${borrowShockPct}" oninput="setShock(null, this.value)" />
+                <div class="shock-ticks"><span>-40%</span><span>0%</span><span>+40%</span></div>
+              </div>
+              <div class="shock-val muted" id="shockBorrowLbl">0%</div>
             </div>
-            <div class="shock-slider-wrap">
-              <input id="shockBorrowSlider" type="range" min="-40" max="40" step="1" value="${borrowShockPct}" oninput="setShock(null, this.value)" />
-              <div class="shock-ticks"><span>-40%</span><span>0%</span><span>+40%</span></div>
-            </div>
-            <div class="shock-val muted" id="shockBorrowLbl">0%</div>
-          </div>
 
-          <div id="impactSimOut"></div>
+            <div id="impactSimOut"></div>
+          </div>
         </div>
-
-        <div class="gate-list">
-          <div class="gate-item"><strong>Access</strong><span class="muted">${esc(gateLine('access', a))}</span>${statusTag(a.status)}</div>
-          <div class="gate-item" ${borrowBreakdownTip(e.metrics) ? `data-tip="${esc(borrowBreakdownTip(e.metrics))}"` : ''}><strong>Entry</strong><span class="muted">${esc(gateLine('entry', e))}${e.metrics.borrowReserves?.length > 1 ? ' ⓘ' : ''}</span>${statusTag(e.status)}</div>
-          <div class="gate-item"><strong>Exit</strong><span class="muted">${esc(gateLine('exit', x))}</span>${statusTag(x.status)}</div>
-        </div>
-
-        ${jupHtml}
 
         <details class="tech-box">
           <summary>
