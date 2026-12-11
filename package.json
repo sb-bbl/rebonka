@@ -9,6 +9,7 @@
     "scan": "tsx src/cli/scan.ts",
     "card": "tsx src/cli/scan.ts --deep",
     "replay": "tsx src/cli/replay.ts",
+    "simulate": "tsx src/cli/simulate.ts",
     "ui": "tsx src/server/ui-server.ts",
     "start": "node dist/server/ui-server.js",
     "test": "tsx --test src/**/*.test.ts",

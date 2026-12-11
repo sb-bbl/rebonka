@@ -12,6 +12,7 @@ import { SolanaRpcClient } from '../clients/solana-rpc.js';
 import { runKaminoScan } from '../engine/scanner.js';
 import { buildMatryoshkaChains, loadAllCardsFromDir } from '../engine/chains.js';
 import { replayTargetFromCard, runAssetReplay } from '../engine/replay.js';
+import { simulateKaminoPreflightTx } from '../engine/simulate.js';
 import { FeasibilityCard } from '../engine/types.js';
 
 const ROOT = process.cwd();
@@ -26,7 +27,9 @@ const PORT = Number(process.env.PORT ?? 3000);
 // In-memory sliding-window per-IP rate limiter to protect CoinGecko quota on live endpoints
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_LIVE_CALLS = 8;
+const RATE_MAX_SIM_CALLS = 24;
 const liveCallBuckets = new Map<string, number[]>();
+const simCallBuckets = new Map<string, number[]>();
 
 function getClientIp(req: IncomingMessage): string {
   const fwd = req.headers['fly-client-ip'] ?? req.headers['x-forwarded-for'];
@@ -34,11 +37,17 @@ function getClientIp(req: IncomingMessage): string {
   return req.socket.remoteAddress ?? 'unknown';
 }
 
-function checkLiveRateLimit(req: IncomingMessage, res: ServerResponse): boolean {
+function checkRateLimit(
+  req: IncomingMessage,
+  res: ServerResponse,
+  buckets: Map<string, number[]>,
+  maxCalls: number,
+  label: string,
+): boolean {
   const ip = getClientIp(req);
   const now = Date.now();
-  const prev = (liveCallBuckets.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
-  if (prev.length >= RATE_MAX_LIVE_CALLS) {
+  const prev = (buckets.get(ip) ?? []).filter((ts) => now - ts < RATE_WINDOW_MS);
+  if (prev.length >= maxCalls) {
     const retryAfterSec = Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - prev[0])) / 1000));
     res.writeHead(429, {
       'content-type': 'application/json; charset=utf-8',
@@ -47,15 +56,39 @@ function checkLiveRateLimit(req: IncomingMessage, res: ServerResponse): boolean 
     });
     res.end(
       JSON.stringify({
-        error: `Rate limit reached (${RATE_MAX_LIVE_CALLS} live probes per 10 minutes). Try again in ${retryAfterSec}s.`,
+        error: `Rate limit reached (${maxCalls} ${label} per 10 minutes). Try again in ${retryAfterSec}s.`,
         retryAfterSec,
       }),
     );
     return false;
   }
   prev.push(now);
-  liveCallBuckets.set(ip, prev);
+  buckets.set(ip, prev);
   return true;
+}
+
+function checkLiveRateLimit(req: IncomingMessage, res: ServerResponse): boolean {
+  return checkRateLimit(req, res, liveCallBuckets, RATE_MAX_LIVE_CALLS, 'live probes');
+}
+
+function checkSimRateLimit(req: IncomingMessage, res: ServerResponse): boolean {
+  return checkRateLimit(req, res, simCallBuckets, RATE_MAX_SIM_CALLS, 'on-chain simulations');
+}
+
+async function readJsonBody(req: IncomingMessage, maxBytes = 16_384): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) throw new Error('Request body too large');
+    chunks.push(buf);
+  }
+  if (chunks.length === 0) return {};
+  const raw = Buffer.concat(chunks).toString('utf8').trim();
+  if (!raw) return {};
+  const parsed = JSON.parse(raw);
+  return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
 }
 
 function checkBasicAuth(req: IncomingMessage, res: ServerResponse): boolean {
@@ -596,6 +629,58 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     } catch (err) {
       sendJson(res, 500, {
         error: err instanceof Error ? err.message : 'Deep refresh failed',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname.startsWith('/api/cards/') && pathname.endsWith('/simulate')) {
+    const cardId = decodeURIComponent(
+      pathname.slice('/api/cards/'.length, -'/simulate'.length),
+    );
+    const cardPath = safeCardPath(cardId);
+    if (!cardPath) {
+      sendJson(res, 404, { error: `Card not found: ${cardId}` });
+      return;
+    }
+    if (!checkSimRateLimit(req, res)) return;
+
+    try {
+      const body = await readJsonBody(req);
+      const card = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;
+      const depositRaw = body.depositUsd ?? url.searchParams.get('size') ?? 50_000;
+      const depositUsd = Number(depositRaw);
+      if (!Number.isFinite(depositUsd) || depositUsd <= 0 || depositUsd > 1_000_000_000) {
+        sendJson(res, 400, { error: 'depositUsd must be a positive number' });
+        return;
+      }
+      const levRaw = body.leverage ?? url.searchParams.get('leverage');
+      const leverage = levRaw !== undefined && levRaw !== null && levRaw !== '' ? Number(levRaw) : undefined;
+      const borrowReserve =
+        typeof body.borrowReserve === 'string' && body.borrowReserve.trim()
+          ? body.borrowReserve.trim()
+          : url.searchParams.get('borrow') ?? undefined;
+      const force = body.force === true || url.searchParams.get('force') === '1';
+
+      const runId = `sim_${card.asset.symbol}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const recorder = new ReceiptRecorder({ persistDir: join(RECEIPTS_DIR, runId) });
+      const rpc = new SolanaRpcClient(
+        process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com',
+        recorder,
+      );
+
+      const report = await simulateKaminoPreflightTx({
+        card,
+        depositUsd,
+        leverage,
+        borrowReserve,
+        force,
+        rpc,
+      });
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'On-chain simulation failed',
       });
     }
     return;

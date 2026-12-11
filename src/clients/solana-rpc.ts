@@ -35,6 +35,23 @@ export interface OnchainMintInspection {
   };
 }
 
+export interface RawAccountSnapshot {
+  pubkey: string;
+  exists: boolean;
+  owner: string | null;
+  lamports: number;
+  dataBase64: string | null;
+}
+
+export interface SolanaSimulationResult {
+  slot: number | null;
+  err: unknown;
+  logs: string[];
+  unitsConsumed: number | null;
+  feeLamports: number | null;
+  replacementBlockhash: string | null;
+}
+
 interface JsonRpcAccount {
   owner: string;
   lamports: number;
@@ -163,6 +180,124 @@ export class SolanaRpcClient {
       params: { mints: mints.join(','), slot: json.result.context?.slot },
       httpStatus: res.status,
       data: inspections,
+    });
+  }
+
+  async getRawAccountsBase64(
+    pubkeys: string[],
+  ): Promise<ReceiptEnvelope<RawAccountSnapshot[]>> {
+    const body = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'getMultipleAccounts',
+      params: [pubkeys, { encoding: 'base64' }],
+    };
+
+    const res = await fetch(this.rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const json = (await res.json()) as {
+      result?: { context?: { slot: number }; value: Array<JsonRpcAccount | null> };
+      error?: { code: number; message: string };
+    };
+
+    if (!res.ok || json.error || !json.result) {
+      throw new Error(`Solana RPC error (${res.status}): ${JSON.stringify(json.error ?? json)}`);
+    }
+
+    const snapshots: RawAccountSnapshot[] = pubkeys.map((pubkey, idx) => {
+      const acc = json.result!.value[idx];
+      if (!acc) {
+        return { pubkey, exists: false, owner: null, lamports: 0, dataBase64: null };
+      }
+      const dataBase64 = Array.isArray(acc.data) && typeof acc.data[0] === 'string' ? acc.data[0] : null;
+      return {
+        pubkey,
+        exists: true,
+        owner: acc.owner,
+        lamports: acc.lamports,
+        dataBase64,
+      };
+    });
+
+    return this.recorder.record({
+      source: 'solana-rpc',
+      endpoint: `${this.rpcUrl}#getMultipleAccounts(base64)`,
+      method: 'POST',
+      params: { pubkeys: pubkeys.join(','), slot: json.result.context?.slot },
+      httpStatus: res.status,
+      data: snapshots,
+    });
+  }
+
+  async simulateTransaction(
+    txBase64: string,
+    metaParams?: Record<string, string | number | boolean | undefined>,
+  ): Promise<ReceiptEnvelope<SolanaSimulationResult>> {
+    const body = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'simulateTransaction',
+      params: [
+        txBase64,
+        {
+          encoding: 'base64',
+          sigVerify: false,
+          replaceRecentBlockhash: true,
+          commitment: 'processed',
+        },
+      ],
+    };
+
+    const res = await fetch(this.rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const json = (await res.json()) as {
+      result?: {
+        context?: { slot: number };
+        value?: {
+          err: unknown;
+          logs?: string[] | null;
+          unitsConsumed?: number | null;
+          fee?: number | null;
+          replacementBlockhash?: { blockhash?: string } | null;
+        };
+      };
+      error?: { code: number; message: string };
+    };
+
+    if (!res.ok || json.error || !json.result?.value) {
+      throw new Error(`Solana RPC simulateTransaction error (${res.status}): ${JSON.stringify(json.error ?? json)}`);
+    }
+
+    const v = json.result.value;
+    const simResult: SolanaSimulationResult = {
+      slot: json.result.context?.slot ?? null,
+      err: v.err ?? null,
+      logs: Array.isArray(v.logs) ? v.logs : [],
+      unitsConsumed: typeof v.unitsConsumed === 'number' ? v.unitsConsumed : null,
+      feeLamports: typeof v.fee === 'number' ? v.fee : null,
+      replacementBlockhash: v.replacementBlockhash?.blockhash ?? null,
+    };
+
+    return this.recorder.record({
+      source: 'solana-rpc',
+      endpoint: `${this.rpcUrl}#simulateTransaction`,
+      method: 'POST',
+      params: {
+        ...metaParams,
+        slot: simResult.slot ?? undefined,
+        unitsConsumed: simResult.unitsConsumed ?? undefined,
+        ok: simResult.err === null,
+      },
+      httpStatus: res.status,
+      data: simResult,
     });
   }
 }

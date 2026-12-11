@@ -848,6 +848,45 @@
       display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
       font-size: 12.5px;
     }
+
+    /* On-chain Solana simulateTransaction action + flat result block */
+    .sim-onchain-wrap { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(226, 236, 228, 0.075); }
+    .sim-onchain-btn {
+      width: 100%; padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.15s; border: 1px solid rgba(103, 179, 119, 0.45);
+      background: rgba(103, 179, 119, 0.14); color: #d6f0db;
+    }
+    .sim-onchain-btn:hover:not(:disabled) { background: rgba(103, 179, 119, 0.22); border-color: rgba(103, 179, 119, 0.7); }
+    .sim-onchain-btn.is-blocked {
+      border-color: rgba(212, 106, 106, 0.42); background: rgba(212, 106, 106, 0.12); color: #f0c2c2;
+    }
+    .sim-onchain-btn.is-blocked:hover:not(:disabled) { background: rgba(212, 106, 106, 0.2); }
+    .sim-onchain-btn:disabled { opacity: 0.6; cursor: wait; }
+    .sim-onchain-sub {
+      text-align: center; font-size: 10.5px; color: var(--dim); margin-top: 6px; font-family: var(--mono);
+    }
+    .sim-onchain-res {
+      margin-top: 12px; padding: 12px 13px; border-radius: 10px;
+      background: #0e110f; border: 1px solid rgba(226, 236, 228, 0.08);
+      font-size: 12px;
+    }
+    .sim-onchain-res.res-ok { border-color: rgba(103, 179, 119, 0.38); }
+    .sim-onchain-res.res-bad { border-color: rgba(212, 106, 106, 0.42); }
+    .sim-onchain-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+    }
+    .sim-logs-pre {
+      margin: 8px 0 0; padding: 8px 10px; border-radius: 7px;
+      background: #090b0a; border: 1px solid rgba(226, 236, 228, 0.06);
+      font-family: var(--mono); font-size: 10px; line-height: 1.45; color: var(--muted);
+      overflow-x: hidden; max-height: 170px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .sim-force-link {
+      margin-top: 8px; background: transparent; border: 0; padding: 0;
+      color: var(--muted); font-size: 11px; text-decoration: underline; cursor: pointer;
+    }
+    .sim-force-link:hover { color: var(--text); }
     .sim-kv-row .k { color: var(--muted); }
     .sim-kv-row .v { font-family: var(--mono); font-weight: 500; color: var(--text); text-align: right; }
     .sim-cap-inline { margin-bottom: 14px; }
@@ -1965,6 +2004,7 @@
     let detailChartMetric = 'borrowApy'; // 'borrowApy' | 'freeLiq'
     let detailChartDays = 30;            // 30 | 90
     const detailReplayCache = new Map();
+    let onchainSimState = { cardId: null, loading: false, report: null, error: null };
 
     function setSimTab(tab) {
       simTab = tab;
@@ -2209,6 +2249,9 @@
       collatShockPct = mktShockEnabled && matchedRow ? getSymbolShock(matchedRow.symbol) : 0;
       borrowShockPct = mktShockEnabled && matchedRow?.primaryBorrowSymbol ? getSymbolShock(matchedRow.primaryBorrowSymbol) : 0;
       simTab = (collatShockPct !== 0 || borrowShockPct !== 0) ? 'shock' : 'sizing';
+      if (onchainSimState.cardId !== cardId) {
+        onchainSimState = { cardId, loading: false, report: null, error: null };
+      }
       renderDrawer(currentCard);
       loadDetailHistory(cardId);
       renderTable();
@@ -3059,13 +3102,143 @@
 
             <div id="impactSimOut"></div>
           </div>
+
+          <div class="sim-onchain-wrap">
+            <button
+              type="button"
+              id="simOnchainBtn"
+              class="sim-onchain-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}"
+              onclick="runOnchainSim(false)"
+            >
+              ${card.routing === 'BLOCKED' ? 'Run Preflight Guardrail (Blocked)' : 'Simulate on Solana (0 SOL)'}
+            </button>
+            <div class="sim-onchain-sub">Kamino RefreshReserve + Memo · read-only mainnet RPC</div>
+            <div id="onchainSimOut"></div>
+          </div>
         </div>
       `;
 
       selectGateDetail(selectedGateKey);
       renderCalc();
       renderImpactSim();
+      renderOnchainSim();
       if (detailReplayData) renderDetailHistoryCard();
+    }
+
+    async function runOnchainSim(force = false) {
+      if (!currentCard || onchainSimState.loading) return;
+      const cid = currentCard.cardId;
+      const selBorrow = getActiveBorrowReserve(currentCard);
+      onchainSimState = { cardId: cid, loading: true, report: null, error: null };
+      renderOnchainSim();
+      try {
+        const res = await fetch(`/api/cards/${encodeURIComponent(cid)}/simulate`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            depositUsd: calcDepositUsd,
+            leverage: calcLeverage,
+            borrowReserve: selBorrow?.reserve,
+            force: Boolean(force),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          onchainSimState = { cardId: cid, loading: false, report: null, error: data.error || 'Simulation failed' };
+        } else {
+          onchainSimState = { cardId: cid, loading: false, report: data, error: null };
+        }
+      } catch (err) {
+        onchainSimState = { cardId: cid, loading: false, report: null, error: err?.message || 'Network error' };
+      }
+      if (currentCard && currentCard.cardId === cid) renderOnchainSim();
+    }
+
+    function renderOnchainSim() {
+      const btn = document.getElementById('simOnchainBtn');
+      const box = document.getElementById('onchainSimOut');
+      if (!box || !currentCard) return;
+
+      if (btn) {
+        btn.disabled = onchainSimState.loading;
+        btn.textContent = onchainSimState.loading
+          ? 'Simulating on Solana mainnet…'
+          : currentCard.routing === 'BLOCKED'
+            ? 'Run Preflight Guardrail (Blocked)'
+            : 'Simulate on Solana (0 SOL)';
+      }
+
+      if (onchainSimState.cardId !== currentCard.cardId) {
+        box.innerHTML = '';
+        return;
+      }
+      if (onchainSimState.loading) {
+        box.innerHTML = `<div class="sim-onchain-res"><span class="dim">Building Kamino RefreshReserve + Memo tx and calling Solana mainnet simulateTransaction…</span></div>`;
+        return;
+      }
+      if (onchainSimState.error) {
+        box.innerHTML = `<div class="sim-onchain-res res-bad"><strong class="c-red">Simulation error:</strong> <span class="muted">${esc(onchainSimState.error)}</span></div>`;
+        return;
+      }
+      const r = onchainSimState.report;
+      if (!r) {
+        box.innerHTML = '';
+        return;
+      }
+
+      if (r.status === 'REFUSED_BLOCKED') {
+        const firstBlocker = (r.preflight.blockers && r.preflight.blockers[0]) || r.preflight.refusalReason || 'Blocked by deterministic gate.';
+        box.innerHTML = `
+          <div class="sim-onchain-res res-bad">
+            <div class="sim-onchain-head">
+              <strong class="c-red">Refused before RPC</strong>
+              <span class="mono dim" style="font-size:10.5px;">0 SOL spent</span>
+            </div>
+            <div class="muted" style="line-height:1.45;font-size:11.5px;">${esc(firstBlocker)}</div>
+            <div class="sim-kv-list" style="margin-top:9px;gap:6px;">
+              <div class="sim-kv-row"><span class="k">Safe max cap</span><span class="v c-red">$0</span></div>
+              <div class="sim-kv-row"><span class="k">Card hash</span><span class="v mono dim">${esc(r.cardHash.slice(0, 14))}…</span></div>
+            </div>
+            <button type="button" class="sim-force-link" onclick="runOnchainSim(true)">Force read-only Kamino RPC dry-run anyway</button>
+          </div>
+        `;
+        return;
+      }
+
+      const ok = r.status === 'SIMULATED_OK';
+      const oc = r.onChain;
+      const oraclesTxt = (oc.oraclePricesFromLogs || []).length > 0
+        ? oc.oraclePricesFromLogs.map((o) => `${o.token} $${Number(o.priceUsd).toFixed(4)}`).join(' · ')
+        : '—';
+      const gainTxt = r.preflight.expectedNetProfit30dUsd != null && r.preflight.estimatedExitCostUsd != null
+        ? `${fmtSigned(r.preflight.expectedNetProfit30dUsd)} vs −$${r.preflight.estimatedExitCostUsd}`
+        : '—';
+      const gainCls = r.preflight.gainExceedsFriction30d === true ? 'c-green' : r.preflight.gainExceedsFriction30d === false ? 'c-amber' : 'muted';
+
+      box.innerHTML = `
+        <div class="sim-onchain-res ${ok ? 'res-ok' : 'res-bad'}">
+          <div class="sim-onchain-head">
+            <strong class="${ok ? 'c-green' : 'c-red'}">${ok ? 'Mainnet Simulation Passed' : 'Simulation Returned Error'}${r.forced ? ' (Forced)' : ''}</strong>
+            <span class="mono dim" style="font-size:10.5px;">0 SOL spent</span>
+          </div>
+          <div class="sim-kv-list" style="margin-top:6px;gap:6px;">
+            <div class="sim-kv-row"><span class="k">Solana Slot</span><span class="v mono">#${oc.slot != null ? oc.slot.toLocaleString('en-US') : '—'}</span></div>
+            <div class="sim-kv-row"><span class="k">Compute / Fee</span><span class="v mono">${oc.unitsConsumed != null ? oc.unitsConsumed.toLocaleString('en-US') + ' CU' : '—'} · ${(oc.estimatedFeeLamports ?? 5000).toLocaleString('en-US')} lamports</span></div>
+            <div class="sim-kv-row"><span class="k">Live Kamino Oracles</span><span class="v mono c-green">${esc(oraclesTxt)}</span></div>
+            <div class="sim-kv-row"><span class="k">30d Gain vs Exit Cost</span><span class="v mono ${gainCls}">${esc(gainTxt)}</span></div>
+            <div class="sim-kv-row"><span class="k">Tx SHA-256</span><span class="v mono dim">${oc.txSha256 ? esc(oc.txSha256.slice(0, 14)) + '…' : '—'} (${oc.txSizeBytes ?? 0} B)</span></div>
+          </div>
+          <details style="margin-top:9px;">
+            <summary style="cursor:pointer;font-size:11px;color:var(--muted);">View Kamino &amp; Memo program logs (${(oc.logs || []).length})</summary>
+            <pre class="sim-logs-pre">${esc((oc.logs || []).join('\n'))}</pre>
+          </details>
+          ${(r.receipts || []).length > 0 ? `
+            <div class="receipt-chips" style="margin-top:8px;">
+              ${r.receipts.map((rc) => `<button type="button" class="receipt-chip" onclick="openReceipt('${esc(rc.id)}')">[rpc] ${esc(rc.id.slice(0, 22))}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
     }
 
     // ==================== MATRYOSHKA CHAINS ====================
