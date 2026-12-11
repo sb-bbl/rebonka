@@ -137,9 +137,9 @@ Every scan writes one card per reserve to `out/cards/` and one receipt per API c
 
 | Record | Fields | Where to read it |
 |---|---|---|
-| Card | `asset`, `routing`, `gates` (status, metrics, findings), `receipts`, `generatedAt`, `cardHash` | `GET /api/cards/:cardId`, or the drawer in the scanner |
+| Card | `asset`, `routing`, `gates` (status, metrics, findings), `receipts`, `generatedAt`, `cardHash` | `GET /api/cards/:cardId`, or the market page in the scanner |
 | Finding | `code`, `severity`, `message`, and `whatWouldResolve` when unknown | Inside each gate of a card |
-| Receipt | `source`, `endpoint`, `method`, `fetchedAt`, `httpStatus`, `sha256` | `GET /api/receipts/:id`, or the links in the drawer |
+| Receipt | `source`, `endpoint`, `method`, `fetchedAt`, `httpStatus`, `sha256` | `GET /api/receipts/:id`, or the receipt list on the market page |
 
 The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them.
 
@@ -202,8 +202,8 @@ flowchart LR
 1. Open the [live app](https://rebonka-preview.fly.dev). The ribbon under the headline shows the totals of the last scan.
 2. Scroll through **How it works** to see which source feeds which gate.
 3. Click **Open the scanner**. Find `nOPAL`: coverage 0.078%, blocked on Exit.
-4. Open `ONyc`. The drawer shows the three gates, the finding that blocks Entry, and the sell quote for $100K.
-5. In the same drawer, open a receipt link. It shows the endpoint, the time and the hash of the response.
+4. Open `ONyc`. Its page shows the verdict, every borrow reserve of the market, the three gates with the finding that blocks Entry, and the sell quote for $100K.
+5. On the same page, open **Technical details & SHA-256 receipts** and pick a receipt. It shows the endpoint, the time and the hash of the response.
 6. Open the 90-day replay for `ONyc` to see the days on which Entry was blocked.
 
 <p align="center">
@@ -211,13 +211,13 @@ flowchart LR
 </p>
 
 <p align="center">
-  <img src="docs/media/card.jpg" alt="The ONyc card: blocked, with $150.92M of collateral, $2.02M of exit pools, 1.34% coverage, the three gates and the sell test for $100K." width="820" />
+  <img src="docs/media/market.png" alt="The ONyc market page: blocked, with $150.92M of collateral, $2.02M of exit pools, 1.3% coverage, the five borrow reserves, the three gates, the sell test for $100K and the position simulator." width="820" />
 </p>
 
 | Screen | Address | What it is for |
 |---|---|---|
 | Landing | `/` | What rebonka checks, with the totals of the last scan |
-| Scanner | `/app` | All reserves, filters, the card drawer, the simulators and the 90-day replay |
+| Scanner | `/app` | All reserves, filters, the page of each market, the simulators and the 90-day replay |
 | Technical docs | `/docs` | Verdict rule, thresholds, definitions, endpoints, commands |
 | Leaderboard JSON | `/api/leaderboard` | The scan as data |
 | Card JSON | `/api/cards/:cardId` | One card with gates, metrics and receipts |
@@ -235,7 +235,7 @@ flowchart LR
 | 2 | 0:15 | Ribbon with totals | 78 collateral reserves on Kamino, 33 blocked today |
 | 3 | 0:30 | How it works, five steps | Four sources, three gates, one verdict. No model writes a number |
 | 4 | 1:00 | Scanner, `nOPAL` row | $15M of collateral, $11.7K to sell into. No route for $100K |
-| 5 | 1:25 | `ONyc` drawer | $151M of collateral, $17K free to borrow. Entry is blocked |
+| 5 | 1:25 | `ONyc` market page | $151M of collateral, $17K free to borrow. Entry is blocked |
 | 6 | 1:50 | `ONyc` 90-day replay | Blocked on 43 of the last 90 days |
 | 7 | 2:15 | A receipt | Every figure points to a stored API response and its hash |
 | 8 | 2:35 | Docs, thresholds table | The rules are one file. Change a threshold and the scan changes |
