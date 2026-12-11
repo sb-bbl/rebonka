@@ -607,80 +607,139 @@
     .calc-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 520px) { .calc-grid-3 { grid-template-columns: 1fr; } }
 
-    /* ==================== FULL-PAGE MARKET DETAIL VIEW (KAMINO-STYLE 2-COL) ==================== */
+    /* ==================== FULL-PAGE MARKET DETAIL VIEW (ULTRA-CLEAN KAMINO/STRIPE) ==================== */
     .detail-crumb {
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
     }
     .back-btn {
       display: inline-flex; align-items: center; gap: 7px;
-      padding: 7px 13px; border-radius: 9px;
-      background: var(--card); border: 1px solid var(--border);
-      color: var(--text); font-size: 12.5px; font-weight: 500; cursor: pointer;
+      padding: 6px 12px; border-radius: 8px;
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer;
       transition: all 0.15s;
     }
-    .back-btn:hover { border-color: var(--border-strong); background: var(--card-hover); color: var(--sage); }
+    .back-btn:hover { border-color: var(--border-strong); color: var(--text); }
     .detail-layout {
-      display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 22px; align-items: start;
+      display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 24px; align-items: start;
     }
     @media (max-width: 1020px) { .detail-layout { grid-template-columns: 1fr; } }
-    .detail-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .detail-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .detail-side {
       position: sticky; top: 82px;
-      display: flex; flex-direction: column; gap: 12px; min-width: 0;
+      max-height: calc(100vh - 96px); overflow-y: auto;
+      display: flex; flex-direction: column; gap: 14px; min-width: 0;
     }
-    .detail-side .cm { padding: 9px 10px; }
-    .detail-side .cm .v { font-size: 13.5px; }
-    .detail-side .sim-chart-head { flex-wrap: nowrap; }
-    .detail-side .sim-chart-head > span:last-child { white-space: nowrap; flex-shrink: 0; }
     @media (max-width: 1020px) { .detail-side { position: static; } }
+
+    /* Unified calm surface card — NO nested boxes inside */
+    .surface-card {
+      padding: 20px 22px; border-radius: 16px;
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.08);
+    }
+    .surface-divider {
+      height: 1px; background: rgba(226, 236, 228, 0.065); margin: 18px 0;
+    }
+    .surface-subhead {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--dim); margin-bottom: 12px;
+    }
 
     .detail-hero-head {
       display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      margin-bottom: 2px;
     }
     .detail-hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-    .detail-hero-title { font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.08; margin: 0; }
-    .detail-hero-tags { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 6px; }
-    .meta-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--border);
-      font-size: 11.5px; color: var(--muted);
-    }
+    .detail-hero-title { font-family: var(--serif); font-size: 30px; font-weight: 500; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+    .detail-hero-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .meta-sep { color: var(--dim); }
 
     .kpi-row-4 {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
     }
     @media (max-width: 720px) { .kpi-row-4 { grid-template-columns: repeat(2, 1fr); } }
     .kpi-tile {
-      padding: 14px 16px; border-radius: 13px;
-      background: var(--card); border: 1px solid var(--border);
+      padding: 15px 17px; border-radius: 14px;
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.075);
     }
     .kpi-tile .k { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
-    .kpi-tile .v { font-family: var(--mono); font-size: 22px; font-weight: 600; margin-top: 6px; letter-spacing: -0.02em; }
-    .kpi-tile .s { font-size: 11px; color: var(--dim); margin-top: 3px; }
+    .kpi-tile .v { font-family: var(--mono); font-size: 22px; font-weight: 600; margin-top: 7px; letter-spacing: -0.02em; }
+    .kpi-tile .s { font-size: 11px; color: var(--dim); margin-top: 4px; }
+
+    /* Borderless Exit Feasibility Layout inside surface-card */
+    .verdict-lead {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 14.5px; line-height: 1.5; color: var(--text);
+    }
+    .verdict-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+    .verdict-dot.vd-BLOCKED { background: var(--red); box-shadow: 0 0 0 4px rgba(212,106,106,0.16); }
+    .verdict-dot.vd-WATCH { background: var(--violet); box-shadow: 0 0 0 4px rgba(176,158,232,0.16); }
+    .verdict-dot.vd-HUMAN_REVIEW { background: var(--sage); box-shadow: 0 0 0 4px rgba(103,179,119,0.16); }
+
+    .bn-inline {
+      display: grid; grid-template-columns: 106px 1fr; gap: 20px; align-items: center;
+    }
+    @media (max-width: 560px) { .bn-inline { grid-template-columns: 1fr; } }
+
+    .jl-row-clean {
+      display: grid; grid-template-columns: 92px 1fr 148px; gap: 12px; align-items: center;
+      font-size: 12px;
+    }
+    .jl-row-clean .jl-size { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+    .jl-row-clean .jl-out { font-family: var(--mono); text-align: right; font-weight: 600; white-space: nowrap; }
+
+    .clocks-inline {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(226, 236, 228, 0.06);
+      font-size: 12px;
+    }
+    @media (max-width: 560px) { .clocks-inline { grid-template-columns: 1fr; gap: 10px; } }
+    .clock-col .ck { font-size: 10.5px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+    .clock-col .cv { color: var(--muted); margin-top: 3px; line-height: 1.4; }
+
+    /* Clean Underline Gate Tabs inside ONE surface-card */
+    .gate-tabs-bar {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid rgba(226, 236, 228, 0.075); margin: -4px -22px 16px; padding: 0 12px;
+    }
+    @media (max-width: 560px) { .gate-tabs-bar { grid-template-columns: 1fr; } }
+    .gate-tab-btn {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      padding: 12px 12px 13px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--muted); transition: all 0.15s; margin-bottom: -1px;
+    }
+    .gate-tab-btn:hover { color: var(--text); }
+    .gate-tab-btn.active { color: var(--text); border-bottom-color: var(--sage); }
+    .gate-tab-btn.gt-BLOCKED.active { border-bottom-color: var(--red); }
+    .gate-tab-btn.gt-WARN.active { border-bottom-color: var(--amber); }
+    .gate-tab-btn.gt-UNKNOWN.active { border-bottom-color: var(--violet); }
+    .gt-lbl strong { display: block; font-size: 13px; color: inherit; }
+    .gt-lbl small { display: block; font-size: 11px; color: var(--dim); margin-top: 1px; font-weight: 400; }
+    .gate-findings-clean { display: flex; flex-direction: column; gap: 10px; }
 
     /* Kamino-style Select Borrow Asset Table */
     .borrow-select-card {
-      border-radius: 14px; background: var(--card); border: 1px solid var(--border); overflow: hidden;
+      border-radius: 16px; background: #141815; border: 1px solid rgba(226, 236, 228, 0.08); overflow: hidden;
     }
     .borrow-select-head {
-      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      padding: 16px 22px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .borrow-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .borrow-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     .borrow-tbl th {
-      text-align: left; padding: 9px 14px; font-size: 11px; font-weight: 500; color: var(--dim);
-      border-bottom: 1px solid var(--border); background: var(--card-tint);
+      text-align: left; padding: 8px 22px; font-size: 11px; font-weight: 500; color: var(--dim);
+      border-bottom: 1px solid rgba(226, 236, 228, 0.07);
     }
     .borrow-tbl th.right, .borrow-tbl td.right { text-align: right; font-family: var(--mono); }
     .borrow-tbl tbody tr {
-      cursor: pointer; border-bottom: 1px solid rgba(226, 236, 228, 0.05); transition: background 0.14s;
+      cursor: pointer; border-bottom: 1px solid rgba(226, 236, 228, 0.045); transition: background 0.14s;
     }
     .borrow-tbl tbody tr:last-child { border-bottom: 0; }
-    .borrow-tbl tbody tr:hover { background: var(--card-hover); }
-    .borrow-tbl tbody tr.selected-br { background: rgba(103, 179, 119, 0.09); }
-    .borrow-tbl td { padding: 11px 14px; vertical-align: middle; }
+    .borrow-tbl tbody tr:hover { background: rgba(226, 236, 228, 0.025); }
+    .borrow-tbl tbody tr.selected-br { background: rgba(103, 179, 119, 0.075); }
+    .borrow-tbl td { padding: 13px 22px; vertical-align: middle; }
     .br-radio {
       width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--border-strong);
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -690,58 +749,111 @@
       content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sage);
     }
 
-    /* Kamino-style Historical Area Charts Card */
+    /* Kamino-style Flat Historical Area Charts Card */
     .hist-card {
-      padding: 16px 18px; border-radius: 14px;
-      background: var(--card); border: 1px solid var(--border);
+      padding: 20px 22px; border-radius: 16px;
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.08);
     }
     .hist-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      border-bottom: 1px solid rgba(226, 236, 228, 0.07); padding-bottom: 12px; margin-bottom: 16px;
     }
-    .hist-avg-row {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+    .underline-tabs { display: inline-flex; gap: 18px; }
+    .u-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      padding: 4px 0 10px; margin-bottom: -13px;
+      color: var(--muted); font-size: 13.5px; font-weight: 500; cursor: pointer; transition: color 0.15s;
     }
-    @media (max-width: 600px) { .hist-avg-row { grid-template-columns: 1fr; } }
-    .hist-avg-box {
-      padding: 11px 13px; border-radius: 10px;
-      background: var(--bg); border: 1px solid var(--border);
+    .u-tab:hover { color: var(--text); }
+    .u-tab.active { color: var(--text); border-bottom-color: var(--sage); }
+    .tf-pills { display: inline-flex; gap: 4px; }
+    .tf-btn {
+      background: transparent; border: 0; color: var(--dim); padding: 4px 8px; border-radius: 6px;
+      font-family: var(--mono); font-size: 11.5px; cursor: pointer;
     }
-    .hist-avg-box .k { font-size: 11px; color: var(--muted); }
-    .hist-avg-box .v { font-family: var(--mono); font-size: 18px; font-weight: 600; margin-top: 4px; }
-    .hist-chart-wrap {
-      padding: 14px 14px 10px; border-radius: 12px;
-      background: var(--bg); border: 1px solid var(--border);
+    .tf-btn:hover { color: var(--text); }
+    .tf-btn.active { background: rgba(226, 236, 228, 0.08); color: var(--text); font-weight: 600; }
+
+    .hist-stats-strip {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
+      margin-bottom: 18px;
     }
-    .hist-big-val { font-family: var(--mono); font-size: 24px; font-weight: 700; margin: 2px 0 8px; }
+    @media (max-width: 600px) { .hist-stats-strip { grid-template-columns: 1fr; gap: 10px; } }
+    .hist-stat { padding-right: 12px; border-right: 1px solid rgba(226, 236, 228, 0.06); }
+    .hist-stat:last-child { border-right: 0; padding-right: 0; }
+    .hist-stat .k { font-size: 11.5px; color: var(--dim); }
+    .hist-stat .v { font-family: var(--mono); font-size: 19px; font-weight: 600; margin-top: 4px; }
+    .hist-big-val { font-family: var(--mono); font-size: 26px; font-weight: 600; margin: 2px 0 6px; letter-spacing: -0.02em; }
     .hist-pills {
-      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+      display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px;
+      border-top: 1px solid rgba(226, 236, 228, 0.06);
     }
     .hist-pill {
-      padding: 5px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 8px; background: rgba(226, 236, 228, 0.035);
       font-family: var(--mono); font-size: 11px; color: var(--muted);
     }
     .hist-pill strong { color: var(--text); }
 
-    /* Kamino-style Segmented LTV Tick Meter */
-    .ltv-tick-box {
-      padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
-      background: var(--bg); border: 1px solid var(--border);
+    /* Right Sticky Simulator — Clean Flat Kamino Style */
+    .sim-panel-clean {
+      padding: 20px 22px; border-radius: 16px;
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.085);
     }
+    .sim-input-field {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 13px; border-radius: 11px;
+      background: #0e110f; border: 1px solid rgba(226, 236, 228, 0.09);
+      margin: 8px 0 8px;
+    }
+    .sim-input-field:focus-within { border-color: rgba(103, 179, 119, 0.5); }
+    .sim-input-field input {
+      width: 100%; background: transparent; border: 0; outline: 0;
+      color: var(--text); font-family: var(--mono); font-size: 20px; font-weight: 600;
+    }
+    .sim-token-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 99px;
+      background: rgba(226, 236, 228, 0.06); font-size: 12px; font-weight: 600; color: var(--text);
+      flex-shrink: 0;
+    }
+    .sim-preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
+    .sim-preset-btn {
+      background: transparent; border: 1px solid rgba(226, 236, 228, 0.08); color: var(--muted);
+      padding: 5px 4px; border-radius: 7px; font-size: 11px; font-family: var(--mono); cursor: pointer;
+      transition: all 0.14s;
+    }
+    .sim-preset-btn:hover { color: var(--text); border-color: rgba(226, 236, 228, 0.2); }
+    .sim-preset-btn.active { background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.45); color: var(--sage); font-weight: 600; }
+
+    .ltv-tick-clean { margin-top: 14px; }
     .ltv-tick-head {
       display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; margin-bottom: 7px;
     }
     .ltv-ticks {
-      display: grid; grid-template-columns: repeat(36, 1fr); gap: 2px; height: 14px; align-items: end;
+      display: grid; grid-template-columns: repeat(36, 1fr); gap: 2px; height: 13px; align-items: end;
     }
-    .ltv-tick {
-      height: 100%; border-radius: 2px; background: rgba(226, 236, 228, 0.08);
-    }
+    .ltv-tick { height: 100%; border-radius: 2px; background: rgba(226, 236, 228, 0.075); }
     .ltv-tick.on-safe { background: var(--sage); }
     .ltv-tick.on-warn { background: var(--amber); }
     .ltv-tick.on-bad { background: var(--red); }
     .ltv-tick.mark-max { background: rgba(212, 168, 90, 0.35); }
     .ltv-tick.mark-liq { background: rgba(212, 106, 106, 0.35); }
+
+    .sim-hero-profit {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      margin-bottom: 14px;
+    }
+    .sim-hero-profit .big { font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .sim-kv-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .sim-kv-row {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      font-size: 12.5px;
+    }
+    .sim-kv-row .k { color: var(--muted); }
+    .sim-kv-row .v { font-family: var(--mono); font-weight: 500; color: var(--text); text-align: right; }
+    .sim-cap-inline { margin-bottom: 14px; }
+    .sim-cap-head {
+      display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; margin-bottom: 6px;
+    }
 
     .stat-row-3 {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
@@ -1878,8 +1990,10 @@
       const br = getActiveBorrowReserve(currentCard);
       const symEl = document.getElementById('shockBorrowSym');
       const avEl = document.getElementById('shockBorrowAvatar');
+      const simLbl = document.getElementById('simBorrowLbl');
       if (symEl && br) symEl.textContent = br.symbol;
       if (avEl && br) avEl.textContent = br.symbol.slice(0, 3);
+      if (simLbl && br) simLbl.textContent = br.symbol;
       renderCalc();
       renderImpactSim();
     }
@@ -1997,58 +2111,54 @@
       box.innerHTML = `
         <div class="hist-card">
           <div class="hist-top">
-            <div>
-              <strong style="font-size:15px;">Borrow &amp; Liquidity History</strong>
-              <div class="dim" style="font-size:11.5px;margin-top:2px;">Historical Kamino reserve metrics (${esc(borSym)}) + CoinGecko pool wick overlay</div>
+            <div class="underline-tabs">
+              <button type="button" class="u-tab ${isApy ? 'active' : ''}" onclick="setDetailChartMetric('borrowApy')">Borrow rate</button>
+              <button type="button" class="u-tab ${!isApy ? 'active' : ''}" onclick="setDetailChartMetric('freeLiq')">Available liquidity</button>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div class="sim-tabs">
-                <button type="button" class="sim-tab ${isApy ? 'active' : ''}" onclick="setDetailChartMetric('borrowApy')">Borrow rate</button>
-                <button type="button" class="sim-tab ${!isApy ? 'active' : ''}" onclick="setDetailChartMetric('freeLiq')">Available liquidity</button>
-              </div>
-              <div class="sim-tabs">
-                <button type="button" class="sim-tab ${detailChartDays === 30 ? 'active' : ''}" onclick="setDetailChartDays(30)">30D</button>
-                <button type="button" class="sim-tab ${detailChartDays === 90 ? 'active' : ''}" onclick="setDetailChartDays(90)">90D</button>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="mono dim" style="font-size:11.5px;">${esc(borSym)} · primary reserve (daily)</span>
+              <div class="tf-pills">
+                <button type="button" class="tf-btn ${detailChartDays === 30 ? 'active' : ''}" onclick="setDetailChartDays(30)">30D</button>
+                <button type="button" class="tf-btn ${detailChartDays === 90 ? 'active' : ''}" onclick="setDetailChartDays(90)">90D</button>
               </div>
             </div>
           </div>
 
-          <div class="hist-avg-row">
+          <div class="hist-stats-strip">
             ${isApy ? `
-              <div class="hist-avg-box"><div class="k">Avg. Borrow APY (30d)</div><div class="v c-amber">${avg30.toFixed(2)}%</div></div>
-              <div class="hist-avg-box"><div class="k">Avg. Borrow APY (60d)</div><div class="v c-amber">${avg60.toFixed(2)}%</div></div>
-              <div class="hist-avg-box"><div class="k">Avg. Borrow APY (90d)</div><div class="v c-amber">${avg90.toFixed(2)}%</div></div>
+              <div class="hist-stat"><div class="k">Avg. APY (30d)</div><div class="v c-amber">${avg30.toFixed(2)}%</div></div>
+              <div class="hist-stat"><div class="k">Avg. APY (60d)</div><div class="v c-amber">${avg60.toFixed(2)}%</div></div>
+              <div class="hist-stat"><div class="k">Avg. APY (90d)</div><div class="v c-amber">${avg90.toFixed(2)}%</div></div>
             ` : `
-              <div class="hist-avg-box"><div class="k">Days Blocked (&lt;$100K)</div><div class="v ${s.entryBlockedDays > 0 ? 'c-red' : 'c-green'}">${s.entryBlockedDays}/${detailReplayData.daysReplayed} (${s.entryBlockedPct}%)</div></div>
-              <div class="hist-avg-box"><div class="k">Peak Utilization (90d)</div><div class="v ${s.peakUtilizationPct >= 95 ? 'c-red' : 'c-amber'}">${s.peakUtilizationPct}%</div></div>
-              <div class="hist-avg-box"><div class="k">Worst CG Pool Wick</div><div class="v ${s.worstWickPct != null && s.worstWickPct <= -2 ? 'c-amber' : 'c-green'}">${s.worstWickPct != null ? s.worstWickPct + '%' : '—'}</div></div>
+              <div class="hist-stat"><div class="k">Days Blocked (&lt;$100K)</div><div class="v ${s.entryBlockedDays > 0 ? 'c-red' : 'c-green'}">${s.entryBlockedDays}/${detailReplayData.daysReplayed} (${s.entryBlockedPct}%)</div></div>
+              <div class="hist-stat"><div class="k">Peak Utilization (90d)</div><div class="v ${s.peakUtilizationPct >= 95 ? 'c-red' : 'c-amber'}">${s.peakUtilizationPct}%</div></div>
+              <div class="hist-stat"><div class="k">Worst CG Pool Wick</div><div class="v ${s.worstWickPct != null && s.worstWickPct <= -2 ? 'c-amber' : 'c-green'}">${s.worstWickPct != null ? s.worstWickPct + '%' : '—'}</div></div>
             `}
           </div>
 
-          <div class="hist-chart-wrap">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;">
-              <div>
-                <div class="muted" style="font-size:11.5px;">${isApy ? `Borrow rate (${esc(borSym)})` : `Available ${esc(borSym)} liquidity`}</div>
-                <div class="hist-big-val ${isApy ? 'c-amber' : ''}">${bigVal}</div>
-              </div>
-              <div class="mono dim" style="font-size:11px;" id="detailHistHover">Hover chart to inspect daily metrics</div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <div>
+              <div class="dim" style="font-size:11.5px;">${isApy ? `Current borrow rate` : `Available ${esc(borSym)} liquidity`}</div>
+              <div class="hist-big-val ${isApy ? 'c-amber' : ''}">${bigVal}</div>
             </div>
-            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
-              <defs>
-                <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="${gradTop}" />
-                  <stop offset="100%" stop-color="rgba(12,14,13,0)" />
-                </linearGradient>
-              </defs>
-              ${ticksHtml}
-              ${blockedBandsHtml}
-              ${threshLineHtml}
-              <path d="${pathArea}" fill="url(#${gradId})" />
-              <path d="${pathLine}" fill="none" stroke="${strokeCol}" stroke-width="2" />
-              ${xLblsHtml}
-              ${hoverCols}
-            </svg>
+            <div class="mono dim" style="font-size:11px;" id="detailHistHover">Hover chart to inspect daily metrics</div>
           </div>
+
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+            <defs>
+              <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${gradTop}" />
+                <stop offset="100%" stop-color="rgba(12,14,13,0)" />
+              </linearGradient>
+            </defs>
+            ${ticksHtml}
+            ${blockedBandsHtml}
+            ${threshLineHtml}
+            <path d="${pathArea}" fill="url(#${gradId})" />
+            <path d="${pathLine}" fill="none" stroke="${strokeCol}" stroke-width="2" />
+            ${xLblsHtml}
+            ${hoverCols}
+          </svg>
 
           <div class="hist-pills">
             <span class="hist-pill">Utilization <strong>${eM.primaryBorrowUtilizationPct ?? '—'}%</strong></span>
@@ -2082,6 +2192,12 @@
       if (mainEl) mainEl.innerHTML = `<div class="kpi-tile"><span class="muted">Loading market data…</span></div>`;
 
       const res = await fetch('/api/cards/' + encodeURIComponent(cardId));
+      if (!res.ok) {
+        if (mainEl) mainEl.innerHTML = `<div class="surface-card"><div class="muted">Market not found: <code>${esc(cardId)}</code>.</div></div>`;
+        const sideEl = document.getElementById('detailSide');
+        if (sideEl) sideEl.innerHTML = '';
+        return;
+      }
       currentCard = await res.json();
       const maxL = Math.max(1, currentCard.asset.maxLeverage || 1);
       calcLeverage = maxL <= 1.2 ? 1.0 : Number(Math.min(3.0, Math.max(1.5, maxL * 0.65)).toFixed(1));
@@ -2100,7 +2216,7 @@
       const needsDeep =
         currentCard.asset.assetYieldApyPct === null ||
         currentCard.gates.exit.metrics.liquidationThreshold === null ||
-        ((currentCard.gates.exit.metrics.jupiterExitQuotes?.length ?? 0) === 0 &&
+        ((currentCard.gates.exit.metrics.jupiterExitQuotes?.length ?? 0) < 3 &&
           currentCard.gates.exit.metrics.summedPoolsReserveUsd > 0);
       if (needsDeep && !deepLoading.has(cardId)) runDeepProbe(cardId);
     }
@@ -2207,6 +2323,9 @@
       const bEl = document.getElementById('shockBorrowSlider');
       if (cEl) cEl.value = String(collatShockPct);
       if (bEl) bEl.value = String(borrowShockPct);
+      document.querySelectorAll('#shockPresets button').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.shock) === collatShockPct && borrowShockPct === 0);
+      });
       renderImpactSim();
     }
 
@@ -2214,7 +2333,7 @@
     function selectGateDetail(key) {
       selectedGateKey = key;
       if (!currentCard) return;
-      document.querySelectorAll('#gateCards3 .gate-card').forEach((el) => {
+      document.querySelectorAll('#gateTabsBar .gate-tab-btn').forEach((el) => {
         el.classList.toggle('active', el.dataset.gate === key);
       });
       const box = document.getElementById('gateDetailBox');
@@ -2369,10 +2488,15 @@
         exitNote = 'Trapped: $0 DEX pool on Solana';
       } else if (quotes.length > 0) {
         const sorted = [...quotes].sort((a, b) => a.sizeUsd - b.sizeUsd);
-        const m = sorted.find((q) => q.sizeUsd >= c1) || sorted[sorted.length - 1];
-        exitNote = !m.tradable
-          ? `Trapped: no ${fmtUsd(c1)} route on Jupiter`
-          : `Self-exit costs ${m.vsRefNavPct}% (${fmtSigned(c1 * ((m.vsRefNavPct ?? 0) / 100))})`;
+        const covering = sorted.find((q) => q.sizeUsd >= c1);
+        const m = covering || sorted[sorted.length - 1];
+        if (!m.tradable) {
+          exitNote = `Trapped: no ${fmtUsd(m.sizeUsd)} route on Jupiter`;
+        } else if (!covering && c1 > m.sizeUsd) {
+          exitNote = `Quoted up to ${fmtUsd(m.sizeUsd)} (${m.vsRefNavPct}%); ${fmtUsd(c1)} impact higher`;
+        } else {
+          exitNote = `Self-exit costs ${m.vsRefNavPct}% (${fmtSigned(c1 * ((m.vsRefNavPct ?? 0) / 100))})`;
+        }
       } else {
         exitNote = `Seller-side pools: ${fmtUsd(x.summedPoolsReserveUsd)}`;
       }
@@ -2389,32 +2513,29 @@
       }
 
       box.innerHTML = `
-        <div class="sim-chart-box" style="margin-top:8px;">
+        <div style="margin:12px 0 14px;">
           <div class="sim-chart-head">
-            <span>Equity curve vs ${esc(currentCard.asset.symbol)} price change</span>
-            <span class="mono">${isLiquidated ? '<span class="c-red">LIQUIDATED</span>' : `Net ${fmtExact(netEquity)}`}</span>
+            <span>Equity vs ${esc(currentCard.asset.symbol)} price change</span>
+            <span class="mono">${isLiquidated ? '<span class="c-red">LIQUIDATED</span>' : fmtExact(netEquity)}</span>
           </div>
           ${renderShockCurveSvg(L, calcDepositUsd, liqT, liqBonus, borrowShockPct, collatShockPct)}
         </div>
-        <div class="shock-cards">
-          <div class="shock-card ${isLiquidated ? 'liq-danger' : ''}">
-            <div class="k">Net Value</div>
-            <div class="v ${netEquity < calcDepositUsd ? 'c-red' : netEquity > calcDepositUsd ? 'c-green' : ''}">${fmtExact(netEquity)}</div>
-            <div class="s">from ${fmtExact(calcDepositUsd)} initial</div>
-            <div class="health-bar"><span style="width:${Math.min(100, Math.max(0, (netEquity / Math.max(1, calcDepositUsd)) * 100)).toFixed(0)}%;background:${netEquity < calcDepositUsd ? 'var(--red)' : 'var(--sage)'}"></span></div>
+        <div class="sim-kv-list">
+          <div class="sim-kv-row">
+            <span class="k">Net equity</span>
+            <span class="v ${netEquity < calcDepositUsd ? 'c-red' : netEquity > calcDepositUsd ? 'c-green' : ''}">${fmtExact(netEquity)} <span class="dim">(${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(1)}%)</span></span>
           </div>
-          <div class="shock-card ${pnlUsd < 0 ? (isLiquidated ? 'liq-danger' : 'liq-warn') : ''}">
-            <div class="k">Shocked PnL</div>
-            <div class="v ${pnlUsd < 0 ? 'c-red' : pnlUsd > 0 ? 'c-green' : ''}">${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(1)}%</div>
-            <div class="s">${fmtSigned(pnlUsd)} · LTV ${L <= 1 ? '0%' : (ltv1 * 100).toFixed(1) + '% / ' + (liqT * 100).toFixed(0) + '%'}</div>
-            <div class="health-bar"><span style="width:${healthFill.toFixed(0)}%;background:${healthColor}"></span></div>
+          <div class="sim-kv-row">
+            <span class="k">Shocked PnL</span>
+            <span class="v ${pnlUsd < 0 ? 'c-red' : pnlUsd > 0 ? 'c-green' : ''}">${fmtSigned(pnlUsd)}</span>
           </div>
-          <div class="shock-card ${isLiquidated ? 'liq-danger' : isNearLiq ? 'liq-warn' : ''}">
-            <div class="k">Liquidation &amp; Exit</div>
-            <div class="v ${isLiquidated ? 'c-red' : isNearLiq ? 'c-amber' : 'c-green'}">
-              ${L <= 1 ? 'Safe (1×)' : isLiquidated ? 'Liquidated' : isNearLiq ? 'Near Liq' : `${remainingDropPct.toFixed(1)}% left`}
-            </div>
-            <div class="s">${esc(exitNote)}</div>
+          <div class="sim-kv-row">
+            <span class="k">Liquidation status</span>
+            <span class="v ${isLiquidated ? 'c-red' : isNearLiq ? 'c-amber' : 'c-green'}">${L <= 1 ? 'Safe (1×)' : isLiquidated ? 'Liquidated' : isNearLiq ? `Near liq (${(ltv1*100).toFixed(0)}%)` : `${remainingDropPct.toFixed(1)}% buffer left`}</span>
+          </div>
+          <div class="sim-kv-row">
+            <span class="k">Self-exit on DEX</span>
+            <span class="v muted" style="font-size:11.5px;">${esc(exitNote)}</span>
           </div>
         </div>
       `;
@@ -2504,9 +2625,18 @@
       let exitCls = 'muted';
       if (quotes.length > 0) {
         const sorted = [...quotes].sort((a, b) => a.sizeUsd - b.sizeUsd);
-        const m = sorted.find((q) => q.sizeUsd >= posUsd) || sorted[sorted.length - 1];
-        if (!m.tradable) { exitVal = 'No route'; exitSub = `Cannot sell ${fmtUsd(posUsd)}`; exitCls = 'c-red'; }
-        else {
+        const covering = sorted.find((q) => q.sizeUsd >= posUsd);
+        const m = covering || sorted[sorted.length - 1];
+        if (!m.tradable) {
+          exitVal = 'No route';
+          exitSub = `Cannot sell ${fmtUsd(m.sizeUsd)}`;
+          exitCls = 'c-red';
+        } else if (!covering && posUsd > m.sizeUsd) {
+          const pct = m.vsRefNavPct ?? -(m.priceImpactPct ?? 0);
+          exitVal = `>${fmtSigned(posUsd * (pct / 100))}`;
+          exitSub = `quoted up to ${fmtUsd(m.sizeUsd)}`;
+          exitCls = 'c-amber';
+        } else {
           const pct = m.vsRefNavPct ?? -(m.priceImpactPct ?? 0);
           exitVal = fmtSigned(posUsd * (pct / 100));
           exitSub = `${pct}% vs NAV`;
@@ -2554,37 +2684,46 @@
       }
 
       out.innerHTML = `
-        <div class="cap-meter">
-          <div class="cap-meter-top">
-            <span class="muted">Your deposit <strong>${fmtUsd(calcDepositUsd)}</strong> vs Safe Max Cap</span>
-            <strong class="mono ${safeMax === 0 ? 'c-red' : capOver ? 'c-amber' : 'c-green'}">${Number.isFinite(safeMax) ? fmtExact(safeMax) : 'Uncapped'}</strong>
+        <div class="sim-hero-profit">
+          <div>
+            <div class="dim" style="font-size:11.5px;">Est. Net Profit / Yr</div>
+            <div class="big ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) : loading ? 'Loading…' : '—'}</div>
           </div>
-          <div class="bn-track" style="height:8px;">
-            <div class="bn-fill" style="width:${capPct}%;background:${capColor};"></div>
-          </div>
-          <div class="bn-foot" style="margin-top:4px;">
-            <span>Limiter: ${esc(limiter)}</span>
-            <span class="mono">${safeMax === 0 ? 'Blocked ($0 cap)' : Number.isFinite(safeMax) ? `${Math.round((calcDepositUsd / Math.max(1, safeMax)) * 100)}% of cap` : 'Within cap'}</span>
+          <div style="text-align:right;">
+            <div class="mono ${netApy !== null && netApy >= 0 ? 'c-green' : 'c-red'}" style="font-size:13px;font-weight:600;">${netApy !== null ? `${netApy >= 0 ? '+' : ''}${netApy.toFixed(2)}% APY` : '—'}</div>
+            <div class="mono dim" style="font-size:11px;">${moUsd !== null ? `${fmtSigned(moUsd)}/mo` : '—'}</div>
           </div>
         </div>
 
-        ${curveHtml}
+        <div class="sim-cap-inline">
+          <div class="sim-cap-head">
+            <span class="muted">Safe max deposit</span>
+            <strong class="mono ${safeMax === 0 ? 'c-red' : capOver ? 'c-amber' : 'c-green'}">${Number.isFinite(safeMax) ? fmtExact(safeMax) : 'Uncapped'}</strong>
+          </div>
+          <div class="bn-track" style="height:6px;">
+            <div class="bn-fill" style="width:${capPct}%;background:${capColor};"></div>
+          </div>
+          <div class="dim" style="font-size:11px;margin-top:5px;">${esc(limiter)}</div>
+        </div>
 
-        <div class="calc-grid-3">
-          <div class="cm">
-            <div class="k">Est. Net Profit</div>
-            <div class="v ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) + '/yr' : loading ? 'Loading…' : '—'}</div>
-            <div class="s">${moUsd !== null ? `${fmtSigned(moUsd)}/mo${L > 1 && beRate !== null ? ` · BE ${beRate.toFixed(1)}%` : ''}` : '—'}</div>
+        <div class="surface-divider" style="margin:14px 0;"></div>
+
+        <div class="sim-kv-list" style="margin-top:0;">
+          <div class="sim-kv-row">
+            <span class="k">Total position</span>
+            <span class="v">${fmtUsd(posUsd)} <span class="dim">${L <= 1 ? '(no debt)' : `(+${fmtUsd(debtUsd)} ${esc(borrowSym || 'debt')})`}</span></span>
           </div>
-          <div class="cm">
-            <div class="k">Exit Cost (${fmtUsd(posUsd)})</div>
-            <div class="v ${exitCls}">${exitVal}</div>
-            <div class="s">${esc(exitSub)}</div>
+          <div class="sim-kv-row">
+            <span class="k">Borrow / Break-even</span>
+            <span class="v">${b != null ? b.toFixed(2) + '%' : '—'} <span class="dim">/ ${L <= 1 ? 'n/a' : beRate !== null ? beRate.toFixed(1) + '%' : '—'}</span></span>
           </div>
-          <div class="cm">
-            <div class="k">Crash to Liq</div>
-            <div class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'Safe' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : '—'}</div>
-            <div class="health-bar" style="margin-top:5px;"><span style="width:${ltvRatioPct}%;background:${ltvRatioPct >= 85 ? 'var(--red)' : ltvRatioPct >= 70 ? 'var(--amber)' : 'var(--sage)'};"></span></div>
+          <div class="sim-kv-row">
+            <span class="k">Est. exit cost (${fmtUsd(posUsd)})</span>
+            <span class="v ${exitCls}">${exitVal}${exitSub && exitVal !== 'No route' && exitVal !== 'No pool ($0)' && exitVal !== '—' ? ` <span class="dim">(${esc(exitSub)})</span>` : ''}</span>
+          </div>
+          <div class="sim-kv-row">
+            <span class="k">Price drop to liquidation</span>
+            <span class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'Safe (1×)' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : '—'}</span>
           </div>
         </div>
         ${alert}
@@ -2641,31 +2780,45 @@
                   </tr>
                 </thead>
                 <tbody id="borrowSelectBody">
-                  ${borrows.map((b, idx) => {
-                    const u = Math.max(0, Math.min(100, b.utilizationPct ?? 0));
-                    const uCls = b.availableUsd <= 0 || u >= 98 ? 'c-red' : u >= 90 ? 'c-amber' : 'c-green';
-                    return `
-                      <tr class="${idx === selectedBorrowIdx ? 'selected-br' : ''}" onclick="selectBorrowIndex(${idx})">
-                        <td>
-                          <div style="display:flex;align-items:center;gap:10px;">
-                            <span class="br-radio"></span>
-                            <span class="token-avatar sm" style="background:var(--card-tint);color:var(--text)">${esc(b.symbol.slice(0, 3))}</span>
-                            <strong>${esc(b.symbol)}</strong>
-                          </div>
-                        </td>
-                        <td class="right c-amber" style="font-weight:600;">${b.borrowApyPct.toFixed(2)}%</td>
-                        <td class="right ${b.availableUsd <= 0 ? 'c-red' : ''}" style="font-weight:600;">${fmtUsd(b.availableUsd)}</td>
-                        <td class="right muted">${fmtUsd(b.borrowUsd)}</td>
-                        <td class="right ${uCls}">${u.toFixed(2)}%</td>
-                      </tr>`;
-                  }).join('')}
+                  ${(() => {
+                    const symCounts = new Map();
+                    for (const b of borrows) symCounts.set(b.symbol, (symCounts.get(b.symbol) || 0) + 1);
+                    return borrows.map((b, idx) => {
+                      const u = Math.max(0, Math.min(100, b.utilizationPct ?? 0));
+                      const uCls = b.availableUsd <= 0 || u >= 98 ? 'c-red' : u >= 90 ? 'c-amber' : 'c-green';
+                      const isDup = (symCounts.get(b.symbol) || 0) > 1;
+                      const fixedBadge = b.isFixedRate
+                        ? `<span style="font-size:10px;padding:1px 6px;border-radius:99px;background:rgba(212,168,90,0.14);color:var(--amber);font-family:var(--mono);font-weight:500;">Fixed</span>`
+                        : '';
+                      const resSub = isDup && b.reserve
+                        ? `<div class="mono dim" style="font-size:10px;margin-top:2px;">${esc(b.reserve.slice(0, 6))}…${esc(b.reserve.slice(-4))}${b.isFixedRate ? ' · fixed-rate reserve' : ' · variable'}</div>`
+                        : '';
+                      return `
+                        <tr class="${idx === selectedBorrowIdx ? 'selected-br' : ''}" onclick="selectBorrowIndex(${idx})">
+                          <td>
+                            <div style="display:flex;align-items:center;gap:10px;">
+                              <span class="br-radio"></span>
+                              <span class="token-avatar sm" style="background:var(--card-tint);color:var(--text)">${esc(b.symbol.slice(0, 3))}</span>
+                              <div>
+                                <div style="display:flex;align-items:center;gap:6px;"><strong>${esc(b.symbol)}</strong>${fixedBadge}</div>
+                                ${resSub}
+                              </div>
+                            </div>
+                          </td>
+                          <td class="right c-amber" style="font-weight:600;">${b.borrowApyPct.toFixed(2)}%</td>
+                          <td class="right ${b.availableUsd <= 0 ? 'c-red' : ''}" style="font-weight:600;">${fmtUsd(b.availableUsd)}</td>
+                          <td class="right muted">${fmtUsd(b.borrowUsd)}</td>
+                          <td class="right ${uCls}">${u.toFixed(2)}%</td>
+                        </tr>`;
+                    }).join('');
+                  })()}
                 </tbody>
               </table>
             </div>
           </div>`
         : '';
 
-      // Jupiter Exit Depth Ladder + Dual Exit Clocks
+      // Jupiter Exit Depth Ladder (borderless inside Exit Feasibility card)
       const jupLadderHtml = quotes.length > 0
         ? `
           <div class="jup-ladder">
@@ -2673,9 +2826,9 @@
               const diff = q.tradable && q.outUsdc != null ? q.outUsdc - q.sizeUsd : null;
               const navPct = q.vsRefNavPct ?? -(q.priceImpactPct ?? 0);
               const receivedPct = q.tradable ? Math.max(8, Math.min(100, 100 + navPct)) : 0;
-              const col = !q.tradable ? 'var(--red)' : navPct <= -5 ? 'var(--red)' : navPct <= -1 ? 'var(--amber)' : 'var(--sage)';
+              const col = !q.tradable ? 'var(--red)' : navPct <= -5 ? 'var(--red)' : navPct <= -1 ? 'var(--amber' + ')' : 'var(--sage)';
               return `
-                <div class="jl-row">
+                <div class="jl-row-clean">
                   <span class="jl-size">Sell ${fmtUsd(q.sizeUsd)}</span>
                   <div class="jl-track">
                     ${q.tradable
@@ -2683,35 +2836,14 @@
                       : `<div class="jl-untradable">NO ROUTE · UNTRADABLE</div>`}
                   </div>
                   <div class="jl-out ${!q.tradable ? 'c-red' : navPct <= -5 ? 'c-red' : navPct <= -1 ? 'c-amber' : 'c-green'}">
-                    ${q.tradable ? fmtExact(q.outUsdc) : 'No route'}
-                    <span class="jl-sub">${q.tradable ? `${fmtSigned(diff)} (${navPct}%)` : 'Untradable'}</span>
+                    ${q.tradable ? fmtExact(q.outUsdc) : 'No route'} <span class="dim" style="font-weight:400;font-size:11px;">${q.tradable ? `(${navPct}%)` : ''}</span>
                   </div>
                 </div>`;
             }).join('')}
           </div>`
         : `<div class="dim" style="font-size:12px;">${poolsUsd === 0 ? 'No Solana DEX pools indexed ($0) — Jupiter cannot route an exit.' : deepLoading.has(card.cardId) ? 'Fetching live Jupiter sell quotes ($10K / $100K / $1M)…' : 'No live Jupiter sell quotes loaded yet.'}</div>`;
 
-      const jupAndClocksHtml = `
-        <div class="jup-card">
-          <div class="sec-label">
-            <span>Live Jupiter Exit Ladder (${esc(card.asset.symbol)} → USDC)</span>
-            <span class="mono dim">Executable depth</span>
-          </div>
-          ${jupLadderHtml}
-          <div class="clocks-strip">
-            <div class="clock-pill">
-              <div class="ck">Solana DEX Clock</div>
-              <div class="cv">${esc(x.metrics.dexExitClock || '—')}</div>
-            </div>
-            <div class="clock-pill">
-              <div class="ck">Issuer / Unstake Clock</div>
-              <div class="cv">${esc(x.metrics.issuerRedemptionClock || 'Unverified on Solana')}</div>
-            </div>
-          </div>
-        </div>
-      `;
-
-      // ==================== LEFT COLUMN: ANALYSIS, BORROW TABLE, GATES, LADDER, HISTORY ====================
+      // ==================== LEFT COLUMN: CLEAN FLAT SURFACES (NO BOX-IN-BOX) ====================
       document.getElementById('detailMain').innerHTML = `
         <div class="detail-hero-head">
           <div class="detail-hero-left">
@@ -2720,23 +2852,25 @@
               <h1 class="detail-hero-title">${esc(card.asset.symbol)} — ${esc(card.asset.kaminoMarketName)}</h1>
               <div class="detail-hero-tags">
                 ${statusTag(card.routing, routeLabel(card.routing))}
-                <span class="meta-pill">${esc(a.metrics.tokenStandard)}</span>
-                <span class="meta-pill">Max ${maxLev}× loop</span>
-                ${e.metrics.isStale ? `<span class="meta-pill c-amber">Stale DEX quote</span>` : ''}
+                <span class="meta-sep">·</span>
+                <span>${esc(a.metrics.tokenStandard)}</span>
+                <span class="meta-sep">·</span>
+                <span>Max ${maxLev}× loop</span>
+                ${e.metrics.isStale ? `<span class="meta-sep">·</span><span class="c-amber">Stale DEX quote</span>` : ''}
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 4 KAMINO-STYLE TOP KPI CARDS -->
+        <!-- 4 CLEAN TOP KPI TILES -->
         <div class="kpi-row-4">
           <div class="kpi-tile">
-            <div class="k">Collateral Supplied <span class="info-i" data-tip="USD value of this collateral reserve deposited on Kamino (excludes borrow-side stablecoin supply included in Kamino's 'Market size').">ⓘ</span></div>
+            <div class="k">Collateral <span class="info-i" data-tip="USD value of this collateral reserve deposited on Kamino (excludes borrow-side stablecoins included in Kamino's 'Market size').">ⓘ</span></div>
             <div class="v">${fmtUsd(collatUsd)}</div>
-            <div class="s">${esc(card.asset.symbol)} locked</div>
+            <div class="s">${esc(card.asset.symbol)} supplied</div>
           </div>
           <div class="kpi-tile">
-            <div class="k">Liquidity Available <span class="info-i" data-tip="Total borrowable liquidity across all active borrow reserves in this Kamino market (from actualAvailableLiquidityUsd).">ⓘ</span></div>
+            <div class="k">Available to Borrow <span class="info-i" data-tip="Total borrowable liquidity across all active borrow reserves in this Kamino market (from actualAvailableLiquidityUsd).">ⓘ</span></div>
             <div class="v ${totalBorrowAvail < 100000 ? 'c-red' : totalBorrowAvail < 1000000 ? 'c-amber' : ''}">${fmtUsd(totalBorrowAvail)}</div>
             <div class="s">${borrows.length} borrow reserve${borrows.length === 1 ? '' : 's'}</div>
           </div>
@@ -2752,10 +2886,16 @@
           </div>
         </div>
 
-        <!-- VERDICT + EXIT BOTTLENECK VISUAL -->
-        <div class="verdict-card vc-${card.routing}" style="padding:16px 18px;">
-          <div style="font-size:14px;color:var(--text);line-height:1.5;margin-bottom:14px;">${esc(plainVerdict(card))}</div>
-          <div class="bottleneck-card" style="background:var(--bg);padding:14px 16px;">
+        <!-- UNIFIED EXIT FEASIBILITY SURFACE (VERDICT + BOTTLENECK + JUPITER + CLOCKS — ZERO NESTED BOXES) -->
+        <div class="surface-card">
+          <div class="verdict-lead">
+            <span class="verdict-dot vd-${card.routing}"></span>
+            <span>${esc(plainVerdict(card))}</span>
+          </div>
+
+          <div class="surface-divider"></div>
+
+          <div class="bn-inline">
             <div class="cov-ring-wrap">
               ${renderCoverageRingSvg(cov, x.metrics.exemptFromDexCoverage)}
               <span class="cov-ring-lbl">Exit Coverage</span>
@@ -2766,7 +2906,7 @@
                   <span class="lbl">Locked on Kamino (Collateral)</span>
                   <span class="val">${fmtUsd(collatUsd)}</span>
                 </div>
-                <div class="bn-track"><div class="bn-fill" style="width:100%;background:rgba(226,236,228,0.28);"></div></div>
+                <div class="bn-track"><div class="bn-fill" style="width:100%;background:rgba(226,236,228,0.25);"></div></div>
               </div>
               <div>
                 <div class="bn-row-head">
@@ -2775,47 +2915,55 @@
                 </div>
                 <div class="bn-track"><div class="bn-fill" style="width:${poolBarPct.toFixed(1)}%;background:${poolBarColor};"></div></div>
               </div>
-              <div class="bn-foot">
-                <span>${poolsNote(x.metrics)}${x.metrics.collateralToMainPoolMultiple ? ` · ${x.metrics.collateralToMainPoolMultiple}× main pool` : ''}${x.metrics.totalPoolTvlUsd ? ` · raw 2-sided ${fmtUsd(x.metrics.totalPoolTvlUsd)}` : ''}</span>
-              </div>
+              <div class="dim" style="font-size:11.5px;">${poolsNote(x.metrics)} · seller-side only</div>
+            </div>
+          </div>
+
+          <div class="surface-divider"></div>
+
+          <div class="surface-subhead">
+            <span>Live Jupiter Exit Depth (${esc(card.asset.symbol)} → USDC)</span>
+            <span class="mono" style="font-weight:400;text-transform:none;">Executable quotes</span>
+          </div>
+          ${jupLadderHtml}
+
+          <div class="clocks-inline">
+            <div class="clock-col">
+              <div class="ck">Solana DEX Exit</div>
+              <div class="cv">${esc(x.metrics.dexExitClock || '—')}</div>
+            </div>
+            <div class="clock-col">
+              <div class="ck">Issuer / Unstake Route</div>
+              <div class="cv">${esc(x.metrics.issuerRedemptionClock || 'Unverified on Solana')}</div>
             </div>
           </div>
         </div>
 
         ${borrowTableHtml}
 
-        <!-- INTERACTIVE 3-GATE SAFETY CHECK -->
-        <div>
-          <div class="sec-label">
-            <span>3-Gate Safety Check</span>
-            <span class="dim" style="text-transform:none;font-weight:400;">Click any gate to inspect deterministic findings</span>
-          </div>
-          <div class="gate-cards-3" id="gateCards3">
-            <button type="button" class="gate-card gc-${a.status} ${selectedGateKey === 'access' ? 'active' : ''}" data-gate="access" onclick="selectGateDetail('access')">
-              <div class="gc-top"><span class="gc-name">1. Access</span>${statusTag(a.status)}</div>
-              <div class="gc-q">Can I hold &amp; move it?</div>
-              <div class="gc-summary">${esc(gateLine('access', a))}</div>
+        <!-- CLEAN UNIFIED 3-GATE SAFETY CHECKS -->
+        <div class="surface-card">
+          <div class="gate-tabs-bar" id="gateTabsBar">
+            <button type="button" class="gate-tab-btn gt-${a.status} ${selectedGateKey === 'access' ? 'active' : ''}" data-gate="access" onclick="selectGateDetail('access')">
+              <span class="gt-lbl"><strong>1. Access</strong><small>Hold &amp; transfer</small></span>
+              ${statusTag(a.status)}
             </button>
-            <button type="button" class="gate-card gc-${e.status} ${selectedGateKey === 'entry' ? 'active' : ''}" data-gate="entry" onclick="selectGateDetail('entry')">
-              <div class="gc-top"><span class="gc-name">2. Entry</span>${statusTag(e.status)}</div>
-              <div class="gc-q">Can I borrow now?</div>
-              <div class="gc-summary">${esc(gateLine('entry', e))}</div>
+            <button type="button" class="gate-tab-btn gt-${e.status} ${selectedGateKey === 'entry' ? 'active' : ''}" data-gate="entry" onclick="selectGateDetail('entry')">
+              <span class="gt-lbl"><strong>2. Entry</strong><small>Borrow &amp; price</small></span>
+              ${statusTag(e.status)}
             </button>
-            <button type="button" class="gate-card gc-${x.status} ${selectedGateKey === 'exit' ? 'active' : ''}" data-gate="exit" onclick="selectGateDetail('exit')">
-              <div class="gc-top"><span class="gc-name">3. Exit</span>${statusTag(x.status)}</div>
-              <div class="gc-q">Can I sell into USDC?</div>
-              <div class="gc-summary">${esc(gateLine('exit', x))}</div>
+            <button type="button" class="gate-tab-btn gt-${x.status} ${selectedGateKey === 'exit' ? 'active' : ''}" data-gate="exit" onclick="selectGateDetail('exit')">
+              <span class="gt-lbl"><strong>3. Exit</strong><small>Sell into USDC</small></span>
+              ${statusTag(x.status)}
             </button>
           </div>
-          <div class="gate-detail-box" id="gateDetailBox"></div>
+          <div class="gate-findings-clean" id="gateDetailBox"></div>
         </div>
-
-        ${jupAndClocksHtml}
 
         <!-- KAMINO-STYLE BORROW RATE & AVAILABLE LIQUIDITY HISTORY CHARTS -->
         <div id="detailHistBox"></div>
 
-        <details class="tech-box">
+        <details class="tech-box" style="background:#141815;border-color:rgba(226,236,228,0.08);border-radius:14px;padding:14px 18px;">
           <summary>
             <span>Technical details &amp; SHA-256 receipts (${card.receipts.length})</span>
             <span class="mono dim" style="font-size:11px;">hash ${esc(card.cardHash.slice(0, 12))}…</span>
@@ -2826,6 +2974,7 @@
             <span class="k">RPC Mint / Freeze Auth</span><span class="v">${a.metrics.rpcMintAuthority ? 'Active' : 'Revoked'} / ${a.metrics.rpcFreezeAuthority ? 'Active' : 'Revoked'}</span>
             <span class="k">Top-10 Holders Share</span><span class="v">${a.metrics.top10HoldersPct != null ? a.metrics.top10HoldersPct.toFixed(1) + '%' : '—'}</span>
             <span class="k">CoinGecko NAV vs Pool</span><span class="v">${e.metrics.cgNavPriceUsd != null ? '$' + e.metrics.cgNavPriceUsd.toFixed(4) : '—'} vs ${e.metrics.mainPoolPriceUsd != null ? '$' + e.metrics.mainPoolPriceUsd.toFixed(4) : '—'}</span>
+            <span class="k">Raw 2-sided Pool TVL</span><span class="v">${x.metrics.totalPoolTvlUsd ? fmtUsd(x.metrics.totalPoolTvlUsd) : '—'}</span>
             <span class="k">24h Vol / Last Trade</span><span class="v">${fmtUsd(e.metrics.mainPool24hVolUsd)} / ${e.metrics.lastTradeAgeHours != null ? e.metrics.lastTradeAgeHours + 'h ago' : '—'}</span>
             <span class="k">90d Worst Wick</span><span class="v">${x.metrics.worstSingleDayWickPct != null ? x.metrics.worstSingleDayWickPct + '%' : '—'}</span>
           </div>
@@ -2835,52 +2984,53 @@
         </details>
       `;
 
-      // ==================== RIGHT STICKY COLUMN: POSITION SIMULATOR ====================
+      // ==================== RIGHT STICKY COLUMN: CLEAN FLAT KAMINO SIMULATOR ====================
       document.getElementById('detailSide').innerHTML = `
-        <div class="calc-panel" style="padding:16px 18px;">
-          <div class="sim-head">
-            <strong style="font-size:14.5px;">Simulate Position</strong>
+        <div class="sim-panel-clean">
+          <div class="sim-head" style="margin-bottom:16px;">
+            <strong style="font-size:15px;">Simulate Position</strong>
             <div class="sim-tabs" id="simTabs">
-              <button type="button" class="sim-tab ${simTab === 'sizing' ? 'active' : ''}" data-tab="sizing" onclick="setSimTab('sizing')">Sizing &amp; Yield</button>
+              <button type="button" class="sim-tab ${simTab === 'sizing' ? 'active' : ''}" data-tab="sizing" onclick="setSimTab('sizing')">Sizing</button>
               <button type="button" class="sim-tab ${simTab === 'shock' ? 'active' : ''}" data-tab="shock" onclick="setSimTab('shock')">Price Shock</button>
             </div>
           </div>
 
-          <div class="calc-inputs" style="grid-template-columns:1fr;gap:10px;margin:12px 0 10px;">
-            <div class="ctrl-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted);">
-                <span>Your Deposit (USD)</span>
-                <span class="mono" style="color:var(--text);font-weight:600;">${esc(card.asset.symbol)}</span>
-              </div>
-              <input id="depInput" type="number" min="100" step="1000" value="${calcDepositUsd}" oninput="setDeposit(this.value)" />
-              <div class="preset-row" id="depPresets">
-                ${[10000, 50000, 100000, 500000].map((u) => `<button type="button" class="preset-btn ${calcDepositUsd === u ? 'active' : ''}" data-usd="${u}" onclick="setDeposit(${u})">${fmtUsd(u)}</button>`).join('')}
-              </div>
-            </div>
-            <div class="ctrl-box">
-              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);">
-                <span>Loop Leverage</span>
-                <strong class="mono" style="color:var(--text)" id="levLbl">${calcLeverage.toFixed(1)}×</strong>
-              </div>
-              <input type="range" min="1" max="${maxLev}" step="0.1" value="${calcLeverage}" oninput="setLev(this.value)" />
-              <div class="mono dim" style="display:flex;justify-content:space-between;font-size:10px;"><span>1.0× Hold</span><span>Max ${maxLev}×</span></div>
-            </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+            <span>Deposit (USD)</span>
+            <span class="dim">Borrowing <strong style="color:var(--text)" id="simBorrowLbl">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '—')}</strong></span>
+          </div>
+          <div class="sim-input-field">
+            <input id="depInput" type="number" min="100" step="1000" value="${calcDepositUsd}" oninput="setDeposit(this.value)" />
+            <span class="sim-token-chip">${esc(card.asset.symbol)}</span>
+          </div>
+          <div class="sim-preset-row" id="depPresets">
+            ${[10000, 50000, 100000, 500000].map((u) => `<button type="button" class="sim-preset-btn ${calcDepositUsd === u ? 'active' : ''}" data-usd="${u}" onclick="setDeposit(${u})">${fmtUsd(u)}</button>`).join('')}
           </div>
 
-          <div class="pos-strip" id="posStrip"></div>
-          <div class="ltv-tick-box" id="ltvTickBox"></div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+              <span>Loop Leverage</span>
+              <strong class="mono" style="color:var(--text)" id="levLbl">${calcLeverage.toFixed(1)}×</strong>
+            </div>
+            <input type="range" min="1" max="${maxLev}" step="0.1" value="${calcLeverage}" oninput="setLev(this.value)" />
+            <div class="mono dim" style="display:flex;justify-content:space-between;font-size:10px;"><span>1.0× Hold</span><span>Max ${maxLev}×</span></div>
+          </div>
+
+          <div class="ltv-tick-clean" id="ltvTickBox"></div>
+
+          <div class="surface-divider" style="margin:16px 0;"></div>
 
           <div id="simPaneSizing" style="${simTab === 'sizing' ? '' : 'display:none;'}">
             <div id="calcOut"></div>
           </div>
 
           <div id="simPaneShock" style="${simTab === 'shock' ? '' : 'display:none;'}">
-            <div class="shock-presets" style="margin:2px 0 8px;">
-              <button type="button" class="preset-btn" onclick="setShock(0, 0)">Reset 0%</button>
-              <button type="button" class="preset-btn" onclick="setShock(-10, 0)">−10%</button>
-              <button type="button" class="preset-btn" onclick="setShock(-20, 0)">−20%</button>
-              <button type="button" class="preset-btn" onclick="setShock(-35, 0)">−35%</button>
-              ${x.metrics.worstSingleDayWickPct != null ? `<button type="button" class="preset-btn active" onclick="setShock(${Math.round(x.metrics.worstSingleDayWickPct)}, 0)" data-tip="Applies this token's real worst single-day wick over the last 90 days from CoinGecko OHLCV.">90d Wick (${x.metrics.worstSingleDayWickPct}%)</button>` : ''}
+            <div class="shock-presets" id="shockPresets" style="margin:0 0 10px;">
+              <button type="button" class="preset-btn ${collatShockPct === 0 ? 'active' : ''}" data-shock="0" onclick="setShock(0, 0)">0%</button>
+              <button type="button" class="preset-btn ${collatShockPct === -10 ? 'active' : ''}" data-shock="-10" onclick="setShock(-10, 0)">−10%</button>
+              <button type="button" class="preset-btn ${collatShockPct === -20 ? 'active' : ''}" data-shock="-20" onclick="setShock(-20, 0)">−20%</button>
+              <button type="button" class="preset-btn ${collatShockPct === -35 ? 'active' : ''}" data-shock="-35" onclick="setShock(-35, 0)">−35%</button>
+              ${x.metrics.worstSingleDayWickPct != null ? `<button type="button" class="preset-btn ${collatShockPct === Math.round(x.metrics.worstSingleDayWickPct) ? 'active' : ''}" data-shock="${Math.round(x.metrics.worstSingleDayWickPct)}" onclick="setShock(${Math.round(x.metrics.worstSingleDayWickPct)}, 0)" data-tip="Applies this token's real worst single-day wick over the last 90 days from CoinGecko OHLCV.">90d Wick (${x.metrics.worstSingleDayWickPct}%)</button>` : ''}
             </div>
 
             <div class="shock-row">

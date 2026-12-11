@@ -553,6 +553,7 @@ export async function runKaminoScan(deps: {
   interface BorrowLiveSnapshot {
     actualAvailableLiquidityUsd: number | null;
     netBorrowApyPct: number | null;
+    isFixedRate: boolean;
     isUIDeprecated: boolean;
     receiptId: string;
   }
@@ -600,11 +601,18 @@ export async function runKaminoScan(deps: {
           Number.isFinite(latest.borrowInterestAPY)
             ? round2(Math.max(0, (grossBorrow - rewardsBorrow) * 100))
             : null;
+        const curve = latest.borrowCurve;
+        const isFixedRate =
+          Array.isArray(curve) &&
+          curve.length >= 2 &&
+          curve[0][1] > 0 &&
+          curve.every((pt) => pt[1] === curve[0][1]);
         borrowLiveMap.set(key, {
           actualAvailableLiquidityUsd: hasActual
             ? Math.max(0, Number(latest.actualAvailableLiquidityUsd))
             : null,
           netBorrowApyPct,
+          isFixedRate,
           isUIDeprecated: Boolean(latest.isUIDeprecated),
           receiptId: histEnv.receipt.id,
         });
@@ -723,6 +731,7 @@ export async function runKaminoScan(deps: {
           snapshot: {
             reserve: r.reserve,
             symbol: r.liquidityToken,
+            isFixedRate: live?.isFixedRate ?? false,
             supplyUsd: Math.round(supplyUsd),
             borrowUsd: Math.round(borrowUsd),
             availableUsd: Math.round(availableUsd),

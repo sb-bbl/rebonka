@@ -60,6 +60,8 @@ export interface AccessMetrics {
 export interface BorrowReserveSnapshot {
   reserve: string;
   symbol: string;
+  /** True when Kamino borrowCurve is flat across utilization (fixed-rate borrow reserve). */
+  isFixedRate?: boolean;
   supplyUsd: number;
   borrowUsd: number;
   availableUsd: number;
