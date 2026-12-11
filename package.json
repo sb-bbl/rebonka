@@ -17,6 +17,10 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@kamino-finance/klend-sdk": "^14.0.2",
+    "@solana-program/address-lookup-table": "0.14.1",
+    "@solana/kit": "8.3.0",
+    "decimal.js": "^10.6.0",
     "dotenv": "^16.4.7",
     "zod": "^3.24.2"
   },

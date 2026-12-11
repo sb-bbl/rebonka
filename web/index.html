@@ -86,12 +86,14 @@
       margin: 0 auto;
       padding: 18px 28px 14px;
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: 16px;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 1020px) {
       header { grid-template-columns: 1fr; justify-items: start; }
+      .top-nav { justify-self: start; }
+      .header-right { justify-self: start; flex-wrap: wrap; }
     }
 
     /* Wordmark: same as the landing page and docs. */
@@ -107,6 +109,7 @@
     .brand-pill:hover { color: var(--sage); }
 
     .top-nav {
+      justify-self: center;
       display: inline-flex; align-items: center; gap: 26px;
     }
     .top-nav button, .top-nav a {
@@ -119,7 +122,7 @@
 
     .header-right {
       justify-self: end;
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
     }
     .hdr-pill {
       display: inline-flex; align-items: center; gap: 7px;
@@ -887,6 +890,164 @@
       color: var(--muted); font-size: 11px; text-decoration: underline; cursor: pointer;
     }
     .sim-force-link:hover { color: var(--text); }
+
+    /* Header Wallet Connect + Kamino Multiply Execution */
+    .wallet-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 99px; font-size: 12px; font-weight: 600;
+      font-family: var(--mono); cursor: pointer; transition: all 0.15s; white-space: nowrap;
+      background: rgba(103, 179, 119, 0.14); border: 1px solid rgba(103, 179, 119, 0.45);
+      color: #d6f0db;
+    }
+    .wallet-btn:hover { background: rgba(103, 179, 119, 0.24); border-color: rgba(103, 179, 119, 0.72); }
+    .wallet-btn.connected {
+      background: #141815; border-color: rgba(103, 179, 119, 0.5); color: var(--text);
+    }
+    .wallet-btn .w-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--sage);
+      box-shadow: 0 0 8px rgba(103, 179, 119, 0.75);
+    }
+    .loop-exec-wrap {
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(226, 236, 228, 0.075);
+    }
+    .loop-asset-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 9px; font-size: 11.5px; color: var(--muted);
+    }
+    .loop-asset-pills {
+      display: inline-flex; gap: 4px; background: #0e110f; padding: 2px; border-radius: 7px;
+      border: 1px solid rgba(226, 236, 228, 0.08);
+    }
+    .loop-asset-pill {
+      background: transparent; border: 0; color: var(--muted); font-family: var(--mono);
+      font-size: 10.5px; padding: 3px 8px; border-radius: 5px; cursor: pointer;
+    }
+    .loop-asset-pill.active { background: rgba(103, 179, 119, 0.18); color: #d6f0db; font-weight: 600; }
+    .exec-loop-btn {
+      width: 100%; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.15s; border: 1px solid rgba(103, 179, 119, 0.65);
+      background: #67b377; color: #0a100c;
+    }
+    .exec-loop-btn:hover:not(:disabled) { background: #79c489; }
+    .exec-loop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .exec-loop-btn.is-blocked {
+      background: rgba(212, 106, 106, 0.12); border-color: rgba(212, 106, 106, 0.35);
+      color: #e69b9b; cursor: not-allowed;
+    }
+    .exec-sign-btn {
+      width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 9px;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      background: #67b377; color: #0a100c; border: 0; transition: all 0.15s;
+    }
+    .exec-sign-btn:hover:not(:disabled) { background: #79c489; }
+    .exec-sign-btn:disabled { opacity: 0.6; cursor: wait; }
+    .exec-secondary-btn {
+      width: 100%; margin-top: 7px; padding: 8px 10px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 500; cursor: pointer;
+      background: transparent; color: var(--muted); border: 1px solid rgba(226, 236, 228, 0.12);
+    }
+    .exec-secondary-btn:hover { color: var(--text); border-color: rgba(226, 236, 228, 0.28); }
+    .solscan-link {
+      display: inline-flex; align-items: center; gap: 5px; margin-top: 8px;
+      color: var(--sage); font-family: var(--mono); font-size: 11.5px; text-decoration: none;
+    }
+    .solscan-link:hover { text-decoration: underline; }
+
+    /* ==================== ACTIVE POSITIONS PAGE ==================== */
+    .pos-toolbar {
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.08); border-radius: 14px;
+      padding: 13px 16px; margin-bottom: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .pos-wallet-form {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 280px; max-width: 560px;
+    }
+    .pos-wallet-form input {
+      flex: 1; background: #0e110f; border: 1px solid rgba(226, 236, 228, 0.09);
+      color: var(--text); font-family: var(--mono); font-size: 12px;
+      padding: 8px 11px; border-radius: 9px; outline: 0;
+    }
+    .pos-wallet-form input:focus { border-color: rgba(103, 179, 119, 0.5); }
+    .pos-filter-pills {
+      display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    }
+    .pos-filter-btn {
+      background: transparent; border: 1px solid rgba(226, 236, 228, 0.09);
+      color: var(--muted); padding: 6px 12px; border-radius: 99px;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.14s;
+    }
+    .pos-filter-btn:hover { color: var(--text); border-color: rgba(226, 236, 228, 0.22); }
+    .pos-filter-btn.active {
+      background: rgba(103, 179, 119, 0.15); border-color: rgba(103, 179, 119, 0.5);
+      color: #d6f0db; font-weight: 600;
+    }
+    .pos-list { display: flex; flex-direction: column; gap: 14px; }
+    .pos-card {
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.085);
+      border-radius: 16px; padding: 18px 22px;
+    }
+    .pos-card.pc-blocked { border-color: rgba(212, 106, 106, 0.42); }
+    .pos-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid rgba(226, 236, 228, 0.065);
+    }
+    .pos-type-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    }
+    .pos-type-pill.tp-looped {
+      background: rgba(212, 168, 90, 0.14); border: 1px solid rgba(212, 168, 90, 0.4); color: var(--amber);
+    }
+    .pos-type-pill.tp-plain {
+      background: rgba(103, 179, 119, 0.12); border: 1px solid rgba(103, 179, 119, 0.35); color: var(--sage);
+    }
+    .pos-metrics-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;
+      padding: 14px 0; border-bottom: 1px solid rgba(226, 236, 228, 0.06);
+    }
+    @media (max-width: 900px) { .pos-metrics-grid { grid-template-columns: repeat(2, 1fr); } }
+    .pos-m .k { font-size: 11px; color: var(--dim); }
+    .pos-m .v { font-family: var(--mono); font-size: 17px; font-weight: 600; margin-top: 3px; }
+    .pos-m .s { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+    .pos-legs-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+      padding: 14px 0; border-bottom: 1px solid rgba(226, 236, 228, 0.06);
+    }
+    @media (max-width: 720px) { .pos-legs-grid { grid-template-columns: 1fr; } }
+    .pos-leg-col .lk {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); margin-bottom: 8px;
+    }
+    .pos-leg-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 0; font-size: 12.5px;
+    }
+    .pos-card-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap; padding-top: 13px;
+    }
+    .pos-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pos-empty {
+      background: #141815; border: 1px solid rgba(226, 236, 228, 0.08); border-radius: 16px;
+      padding: 36px 24px; text-align: center;
+    }
+    .pos-close-btn {
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+      background: rgba(212, 106, 106, 0.14); border: 1px solid rgba(212, 106, 106, 0.45);
+      color: #f0b8b8; transition: all 0.14s;
+    }
+    .pos-close-btn:hover:not(:disabled) { background: rgba(212, 106, 106, 0.24); border-color: rgba(212, 106, 106, 0.7); color: #fff; }
+    .pos-close-btn:disabled { opacity: 0.55; cursor: wait; }
+    .pos-close-drawer {
+      margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+      background: #0e110f; border: 1px solid rgba(212, 106, 106, 0.32);
+      font-size: 12px;
+    }
+    .pos-close-drawer.pcd-ok { border-color: rgba(103, 179, 119, 0.45); }
+    .active-pos-box {
+      padding: 16px 18px; border-radius: 16px; margin-bottom: 14px;
+      background: #141815; border: 1px solid rgba(103, 179, 119, 0.34);
+    }
     .sim-kv-row .k { color: var(--muted); }
     .sim-kv-row .v { font-family: var(--mono); font-weight: 500; color: var(--text); text-align: right; }
     .sim-cap-inline { margin-bottom: 14px; }
@@ -1159,6 +1320,7 @@
 
     <nav class="top-nav" role="tablist">
       <button type="button" class="active" data-section="markets">Markets</button>
+      <button type="button" data-section="positions">Positions</button>
       <button type="button" data-section="chains" hidden>Matryoshka</button>
       <button type="button" data-section="replay">90d Replay</button>
       <a href="/docs">Docs</a>
@@ -1175,6 +1337,10 @@
         <span class="dot"></span>
         <span>Powered by CoinGecko API</span>
       </a>
+      <button type="button" id="walletBtn" class="wallet-btn" onclick="toggleWalletConnection()"
+              data-tip="Connect Phantom, Solflare, or Backpack to sign Kamino Multiply loops (non-custodial).">
+        Connect Wallet
+      </button>
     </div>
   </header>
 
@@ -1402,6 +1568,33 @@
       <div id="chainsList"></div>
     </section>
 
+    <!-- ==================== SECTION 2B: ACTIVE POSITIONS (LOOPED & 1.0x) ==================== -->
+    <section id="section-positions" hidden>
+      <div class="section-title">
+        <div>
+          <h2>Active Kamino Positions</h2>
+          <p>Live on-chain Kamino obligations across looped (Multiply / Borrow) and unleveraged (1.0×) supply positions, cross-checked against rebonka exit feasibility.</p>
+        </div>
+        <span class="mono muted" style="font-size:12px;" id="positionsMeta">Connect wallet or enter address</span>
+      </div>
+
+      <div class="pos-toolbar">
+        <form class="pos-wallet-form" onsubmit="event.preventDefault(); loadPositions(document.getElementById('posWalletInput').value);">
+          <input id="posWalletInput" type="text" placeholder="Paste any Solana wallet address (or connect Phantom)…" />
+          <button type="submit" class="row-action">Load</button>
+          <button type="button" class="row-action" onclick="loadPositions()" title="Refresh live on-chain positions">↻ Refresh</button>
+        </form>
+        <div class="pos-filter-pills" id="posFilterPills">
+          <button type="button" class="pos-filter-btn active" data-pfilter="all" onclick="setPositionsFilter('all')">All (0)</button>
+          <button type="button" class="pos-filter-btn" data-pfilter="looped" onclick="setPositionsFilter('looped')">Looped (0)</button>
+          <button type="button" class="pos-filter-btn" data-pfilter="unleveraged" onclick="setPositionsFilter('unleveraged')">No Leverage · 1.0× (0)</button>
+        </div>
+      </div>
+
+      <div class="replay-grid" id="positionsKpis"></div>
+      <div class="pos-list" id="positionsList"></div>
+    </section>
+
     <!-- ==================== SECTION 3: MULTI-ASSET 90-DAY REPLAY ==================== -->
     <section id="section-replay" hidden>
       <div class="section-title">
@@ -1514,7 +1707,9 @@
     let currentCard = null;
     let sortKey = 'exitCoveragePct';
     let sortAsc = true;
-    let calcDepositUsd = 100_000;
+    let calcDepositUsd = 1000;
+    let depositUnit = 'SOL'; // 'SOL' | 'USD'
+    let calcDepositSol = 10;
     let calcLeverage = 2.5;
     let collatShockPct = 0;
     let borrowShockPct = 0;
@@ -1680,11 +1875,12 @@
       document.querySelectorAll('.top-nav button').forEach((b) => {
         b.classList.toggle('active', b.dataset.section === sec || (sec === 'detail' && b.dataset.section === 'markets'));
       });
-      ['markets', 'chains', 'replay', 'detail'].forEach((s) => {
+      ['markets', 'positions', 'chains', 'replay', 'detail'].forEach((s) => {
         const el = document.getElementById('section-' + s);
         if (el) el.hidden = s !== sec;
       });
       if (sec === 'chains' && !chainsData) loadChains();
+      if (sec === 'positions') onOpenPositionsTab();
       if (sec !== 'detail') {
         const u = new URL(location.href);
         if (u.searchParams.has('market')) {
@@ -1812,6 +2008,9 @@
       }
 
       document.getElementById('hdrSol').textContent = lbData.marketRegime.solUsd ? '$' + lbData.marketRegime.solUsd.toFixed(2) : '—';
+      if (depositUnit === 'SOL' && lbData.marketRegime.solUsd) {
+        calcDepositUsd = Number((calcDepositSol * lbData.marketRegime.solUsd).toFixed(2));
+      }
       document.getElementById('hdrBtc').textContent = lbData.marketRegime.btcUsd ? '$' + Math.round(lbData.marketRegime.btcUsd).toLocaleString('en-US') : '—';
 
       // Populate dropdown counts
@@ -1831,9 +2030,24 @@
       initReplaySelector();
       renderReplay();
 
-      const initialMarket = new URL(location.href).searchParams.get('market');
+      const initialParams = new URL(location.href).searchParams;
+      const initialMarket = initialParams.get('market');
+      const initialTab = initialParams.get('tab');
+      const initialWallet = initialParams.get('wallet');
       if (initialMarket) {
+        if (initialWallet) {
+          const inp = document.getElementById('posWalletInput');
+          if (inp) inp.value = initialWallet;
+          loadPositions(initialWallet, { silent: true });
+        }
         openDrawer(initialMarket, { pushUrl: false });
+      } else if (initialTab === 'positions') {
+        showSection('positions');
+        if (initialWallet) {
+          const inp = document.getElementById('posWalletInput');
+          if (inp) inp.value = initialWallet;
+          loadPositions(initialWallet);
+        }
       }
     }
 
@@ -2005,6 +2219,9 @@
     let detailChartDays = 30;            // 30 | 90
     const detailReplayCache = new Map();
     let onchainSimState = { cardId: null, loading: false, report: null, error: null };
+    let walletState = { provider: null, providerName: null, address: null, solBalance: null };
+    let loopDepositAsset = 'sol'; // 'sol' | 'borrow' | 'collateral'
+    let loopExecState = { cardId: null, loading: false, signing: false, report: null, signatures: [], error: null, walletNotice: null };
 
     function setSimTab(tab) {
       simTab = tab;
@@ -2034,8 +2251,16 @@
       if (symEl && br) symEl.textContent = br.symbol;
       if (avEl && br) avEl.textContent = br.symbol.slice(0, 3);
       if (simLbl && br) simLbl.textContent = br.symbol;
+      const borrowPill = document.querySelector('#loopAssetPills .loop-asset-pill[data-asset="borrow"]');
+      if (borrowPill && br) borrowPill.textContent = br.symbol;
+      if (loopExecState.cardId === currentCard.cardId) {
+        loopExecState.report = null;
+        loopExecState.signatures = [];
+        loopExecState.error = null;
+      }
       renderCalc();
       renderImpactSim();
+      renderLoopExec();
     }
 
     function setDetailChartMetric(m) {
@@ -2252,6 +2477,9 @@
       if (onchainSimState.cardId !== cardId) {
         onchainSimState = { cardId, loading: false, report: null, error: null };
       }
+      if (loopExecState.cardId !== cardId) {
+        loopExecState = { cardId, loading: false, signing: false, report: null, signatures: [], error: null, walletNotice: null };
+      }
       renderDrawer(currentCard);
       loadDetailHistory(cardId);
       renderTable();
@@ -2350,15 +2578,83 @@
       return `${m.exitCoverageAllPoolsPct}% seller-side coverage across ${m.poolsCount} Solana pool${m.poolsCount === 1 ? '' : 's'}`;
     }
 
-    function setDeposit(v) {
-      calcDepositUsd = Math.max(100, Number(v) || 0);
+    function getSolPriceUsd() {
+      const p = Number(lbData?.marketRegime?.solUsd);
+      return Number.isFinite(p) && p > 0 ? p : 80;
+    }
+
+    function updateDepositUnitUi() {
+      const solPx = getSolPriceUsd();
+      const lbl = document.getElementById('depUnitLbl');
+      const eq = document.getElementById('depEquivLbl');
       const inp = document.getElementById('depInput');
-      if (inp && Number(inp.value) !== calcDepositUsd) inp.value = String(calcDepositUsd);
-      document.querySelectorAll('#depPresets button').forEach((b) => b.classList.toggle('active', Number(b.dataset.usd) === calcDepositUsd));
+      const presetsEl = document.getElementById('depPresets');
+      if (lbl) lbl.textContent = depositUnit === 'SOL' ? 'Deposit (SOL)' : 'Deposit (USD)';
+      if (eq) {
+        const baseEq = depositUnit === 'SOL'
+          ? `≈ ${fmtExact(calcDepositUsd)} (@ $${solPx.toFixed(2)}/SOL)`
+          : `≈ ${(calcDepositUsd / solPx).toFixed(2)} SOL`;
+        if (walletState.address && walletState.solBalance !== null) {
+          const safeSol = Math.max(0, Number((walletState.solBalance - 0.05).toFixed(4)));
+          eq.innerHTML = `<span>${esc(baseEq)}</span><span style="float:right;">Wallet: <strong style="color:var(--text)">${walletState.solBalance.toFixed(4)} SOL</strong>${depositUnit === 'SOL' && safeSol > 0 ? ` · <button type="button" onclick="setDeposit(${safeSol})" style="background:none;border:0;padding:0;color:var(--sage);cursor:pointer;font-family:var(--mono);font-size:11px;text-decoration:underline;">Max</button>` : ''}</span>`;
+        } else {
+          eq.textContent = baseEq;
+        }
+      }
+      document.querySelectorAll('#depUnitSwitch button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.unit === depositUnit);
+      });
+      if (presetsEl) {
+        if (depositUnit === 'SOL') {
+          presetsEl.innerHTML = [0.1, 1, 10, 100]
+            .map((s) => `<button type="button" class="sim-preset-btn ${Math.abs(calcDepositSol - s) < 1e-6 ? 'active' : ''}" data-val="${s}" onclick="setDeposit(${s})">${s} SOL</button>`)
+            .join('');
+        } else {
+          presetsEl.innerHTML = [100, 10000, 50000, 100000]
+            .map((u) => `<button type="button" class="sim-preset-btn ${Math.abs(calcDepositUsd - u) < 0.01 ? 'active' : ''}" data-val="${u}" onclick="setDeposit(${u})">${fmtUsd(u)}</button>`)
+            .join('');
+        }
+      }
+      if (inp && document.activeElement !== inp) {
+        inp.value = depositUnit === 'SOL' ? String(calcDepositSol) : String(Math.round(calcDepositUsd));
+      }
+    }
+
+    function setDepositUnit(unit) {
+      const next = unit === 'USD' ? 'USD' : 'SOL';
+      if (next === depositUnit) return;
+      const solPx = getSolPriceUsd();
+      depositUnit = next;
+      if (depositUnit === 'SOL') {
+        calcDepositSol = Number(Math.max(0.01, calcDepositUsd / solPx).toFixed(2));
+        calcDepositUsd = Number((calcDepositSol * solPx).toFixed(2));
+      } else {
+        calcDepositUsd = Math.max(1, Math.round(calcDepositSol * solPx));
+      }
+      const inp = document.getElementById('depInput');
+      if (inp) inp.value = depositUnit === 'SOL' ? String(calcDepositSol) : String(calcDepositUsd);
+      updateDepositUnitUi();
       renderCalc();
       renderImpactSim();
+      renderLoopExec();
     }
-    function setLev(v) { calcLeverage = Number(v); renderCalc(); renderImpactSim(); }
+
+    function setDeposit(v) {
+      const raw = Number(v);
+      const solPx = getSolPriceUsd();
+      if (depositUnit === 'SOL') {
+        calcDepositSol = Number.isFinite(raw) && raw > 0 ? raw : 0;
+        calcDepositUsd = Number((calcDepositSol * solPx).toFixed(2));
+      } else {
+        calcDepositUsd = Number.isFinite(raw) && raw > 0 ? raw : 0;
+        calcDepositSol = Number((calcDepositUsd / solPx).toFixed(4));
+      }
+      updateDepositUnitUi();
+      renderCalc();
+      renderImpactSim();
+      renderLoopExec();
+    }
+    function setLev(v) { calcLeverage = Number(v); renderCalc(); renderImpactSim(); renderLoopExec(); }
     function setShock(collat, borrow) {
       if (collat !== null && collat !== undefined) collatShockPct = Number(collat);
       if (borrow !== null && borrow !== undefined) borrowShockPct = Number(borrow);
@@ -3027,8 +3323,9 @@
         </details>
       `;
 
-      // ==================== RIGHT STICKY COLUMN: CLEAN FLAT KAMINO SIMULATOR ====================
+      // ==================== RIGHT STICKY COLUMN: ACTIVE POSITION + CLEAN FLAT KAMINO SIMULATOR ====================
       document.getElementById('detailSide').innerHTML = `
+        <div id="assetActivePosBox"></div>
         <div class="sim-panel-clean">
           <div class="sim-head" style="margin-bottom:16px;">
             <strong style="font-size:15px;">Simulate Position</strong>
@@ -3038,17 +3335,19 @@
             </div>
           </div>
 
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
-            <span>Deposit (USD)</span>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);">
+            <span id="depUnitLbl">${depositUnit === 'SOL' ? 'Deposit (SOL)' : 'Deposit (USD)'}</span>
             <span class="dim">Borrowing <strong style="color:var(--text)" id="simBorrowLbl">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '—')}</strong></span>
           </div>
           <div class="sim-input-field">
-            <input id="depInput" type="number" min="100" step="1000" value="${calcDepositUsd}" oninput="setDeposit(this.value)" />
-            <span class="sim-token-chip">${esc(card.asset.symbol)}</span>
+            <input id="depInput" type="number" min="0.01" step="any" value="${depositUnit === 'SOL' ? calcDepositSol : Math.round(calcDepositUsd)}" oninput="setDeposit(this.value)" />
+            <div class="loop-asset-pills" id="depUnitSwitch" style="flex-shrink:0;">
+              <button type="button" class="loop-asset-pill ${depositUnit === 'SOL' ? 'active' : ''}" data-unit="SOL" onclick="setDepositUnit('SOL')">SOL</button>
+              <button type="button" class="loop-asset-pill ${depositUnit === 'USD' ? 'active' : ''}" data-unit="USD" onclick="setDepositUnit('USD')">USD</button>
+            </div>
           </div>
-          <div class="sim-preset-row" id="depPresets">
-            ${[10000, 50000, 100000, 500000].map((u) => `<button type="button" class="sim-preset-btn ${calcDepositUsd === u ? 'active' : ''}" data-usd="${u}" onclick="setDeposit(${u})">${fmtUsd(u)}</button>`).join('')}
-          </div>
+          <div class="mono dim" id="depEquivLbl" style="font-size:11px;margin:-2px 0 8px;">≈ ${fmtExact(calcDepositUsd)}</div>
+          <div class="sim-preset-row" id="depPresets"></div>
 
           <div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
@@ -3103,6 +3402,22 @@
             <div id="impactSimOut"></div>
           </div>
 
+          <div class="loop-exec-wrap">
+            <div class="loop-asset-row">
+              <span>Pay with</span>
+              <div class="loop-asset-pills" id="loopAssetPills">
+                <button type="button" class="loop-asset-pill ${loopDepositAsset === 'sol' ? 'active' : ''}" data-asset="sol" onclick="setLoopDepositAsset('sol')">SOL</button>
+                ${(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '').toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'borrow' ? 'active' : ''}" data-asset="borrow" onclick="setLoopDepositAsset('borrow')">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || 'Borrow')}</button>` : ''}
+                ${card.asset.symbol.toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'collateral' ? 'active' : ''}" data-asset="collateral" onclick="setLoopDepositAsset('collateral')">${esc(card.asset.symbol)}</button>` : ''}
+              </div>
+            </div>
+            <button type="button" id="execLoopBtn" class="exec-loop-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}" onclick="onExecLoopClick()">
+              ${card.routing === 'BLOCKED' ? 'Execution Blocked by rebonka' : 'Build & Execute Kamino Loop'}
+            </button>
+            <div class="sim-onchain-sub">Atomic Kamino Multiply (Flash Loan + Jupiter + Deposit/Borrow) · non-custodial</div>
+            <div id="loopExecOut"></div>
+          </div>
+
           <div class="sim-onchain-wrap">
             <button
               type="button"
@@ -3110,7 +3425,7 @@
               class="sim-onchain-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}"
               onclick="runOnchainSim(false)"
             >
-              ${card.routing === 'BLOCKED' ? 'Run Preflight Guardrail (Blocked)' : 'Simulate on Solana (0 SOL)'}
+              ${card.routing === 'BLOCKED' ? 'Run Preflight Guardrail (Blocked)' : 'Simulate Preflight on Solana (0 SOL)'}
             </button>
             <div class="sim-onchain-sub">Kamino RefreshReserve + Memo · read-only mainnet RPC</div>
             <div id="onchainSimOut"></div>
@@ -3118,11 +3433,427 @@
         </div>
       `;
 
+      updateDepositUnitUi();
       selectGateDetail(selectedGateKey);
       renderCalc();
       renderImpactSim();
+      renderLoopExec();
       renderOnchainSim();
+      renderAssetActivePosition();
+      if (walletState.address && (!positionsState.report || positionsState.wallet !== walletState.address)) {
+        loadPositions(walletState.address, { silent: true });
+      }
       if (detailReplayData) renderDetailHistoryCard();
+    }
+
+    // ==================== NON-CUSTODIAL WALLET & KAMINO MULTIPLY LOOP ====================
+    function detectSolanaProvider() {
+      if (window.phantom?.solana?.isPhantom) return { provider: window.phantom.solana, name: 'Phantom' };
+      if (window.solflare?.isSolflare) return { provider: window.solflare, name: 'Solflare' };
+      if (window.backpack?.solana) return { provider: window.backpack.solana, name: 'Backpack' };
+      if (window.solana?.connect) return { provider: window.solana, name: window.solana.isPhantom ? 'Phantom' : 'Solana Wallet' };
+      return null;
+    }
+
+    function updateWalletBtn() {
+      const btn = document.getElementById('walletBtn');
+      if (!btn) return;
+      if (walletState.address) {
+        btn.classList.add('connected');
+        btn.innerHTML = `<span class="w-dot"></span><span>${esc(walletState.address.slice(0, 4))}…${esc(walletState.address.slice(-4))}</span>`;
+        btn.title = `Connected via ${walletState.providerName} (${walletState.address}). Click to disconnect.`;
+      } else {
+        btn.classList.remove('connected');
+        btn.textContent = 'Connect Wallet';
+        btn.title = 'Connect Phantom, Solflare, or Backpack (non-custodial).';
+      }
+      renderLoopExec();
+    }
+
+    async function refreshWalletBalance() {
+      if (!walletState.address) {
+        walletState.solBalance = null;
+        updateDepositUnitUi();
+        return;
+      }
+      try {
+        const res = await fetch('/api/wallet-balance?address=' + encodeURIComponent(walletState.address));
+        if (res.ok) {
+          const d = await res.json();
+          if (typeof d.sol === 'number') walletState.solBalance = d.sol;
+        }
+      } catch {}
+      updateDepositUnitUi();
+    }
+
+    async function toggleWalletConnection() {
+      if (walletState.address) {
+        try { await walletState.provider?.disconnect?.(); } catch {}
+        walletState = { provider: null, providerName: null, address: null, solBalance: null };
+        updateWalletBtn();
+        updateDepositUnitUi();
+        return;
+      }
+      const detected = detectSolanaProvider();
+      if (!detected) {
+        if (currentCard) {
+          loopExecState = {
+            ...loopExecState,
+            cardId: currentCard.cardId,
+            walletNotice: 'No Solana wallet extension (Phantom / Solflare / Backpack) detected in this browser. You can still build & pre-simulate the real Kamino Multiply transaction in read-only mode below.',
+          };
+          renderLoopExec();
+        } else {
+          alert('No Solana wallet extension (Phantom / Solflare) detected. Install Phantom to sign Kamino transactions.');
+        }
+        return;
+      }
+      try {
+        const resp = await detected.provider.connect();
+        const pk = resp?.publicKey?.toString?.() || detected.provider.publicKey?.toString?.();
+        if (!pk) throw new Error('Wallet returned no public key');
+        walletState = { provider: detected.provider, providerName: detected.name, address: pk, solBalance: null };
+        if (loopExecState.walletNotice) loopExecState.walletNotice = null;
+        updateWalletBtn();
+        refreshWalletBalance();
+        const posInp = document.getElementById('posWalletInput');
+        if (posInp && !posInp.value.trim()) posInp.value = pk;
+        loadPositions(pk, { silent: Boolean(document.getElementById('section-positions')?.hidden) });
+      } catch (err) {
+        if (currentCard) {
+          loopExecState = { ...loopExecState, cardId: currentCard.cardId, error: err?.message || 'Wallet connection cancelled' };
+          renderLoopExec();
+        }
+      }
+    }
+
+    let solanaWeb3LoadPromise = null;
+    function ensureSolanaWeb3() {
+      if (window.solanaWeb3?.VersionedTransaction) return Promise.resolve(window.solanaWeb3);
+      if (solanaWeb3LoadPromise) return solanaWeb3LoadPromise;
+      solanaWeb3LoadPromise = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = '/vendor/solana-web3.min.js';
+        sc.async = true;
+        sc.onload = () => {
+          if (window.solanaWeb3?.VersionedTransaction) resolve(window.solanaWeb3);
+          else reject(new Error('solanaWeb3 bundle loaded without VersionedTransaction'));
+        };
+        sc.onerror = () => reject(new Error('Failed to load /vendor/solana-web3.min.js'));
+        document.head.appendChild(sc);
+      });
+      return solanaWeb3LoadPromise;
+    }
+
+    function setLoopDepositAsset(asset) {
+      loopDepositAsset = asset === 'collateral' ? 'collateral' : asset === 'borrow' ? 'borrow' : 'sol';
+      document.querySelectorAll('#loopAssetPills .loop-asset-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.asset === loopDepositAsset);
+      });
+      if (currentCard && loopExecState.cardId === currentCard.cardId) {
+        loopExecState.report = null;
+        loopExecState.signatures = [];
+        loopExecState.error = null;
+      }
+      renderLoopExec();
+    }
+
+    async function onExecLoopClick() {
+      if (!currentCard || currentCard.routing === 'BLOCKED') return;
+      if (calcLeverage < 1.0) return;
+      if (!walletState.address) {
+        const detected = detectSolanaProvider();
+        if (detected) {
+          await toggleWalletConnection();
+          if (!walletState.address) return;
+        } else {
+          // Allow instant read-only Flash-Loop build & mainnet pre-simulation for users/judges without Phantom installed
+          await buildLoopTxBundle(false, '5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9');
+          return;
+        }
+      }
+      await buildLoopTxBundle(false);
+    }
+
+    async function buildLoopTxBundle(acknowledgeCapWarning = false, previewWalletOverride = null) {
+      if (!currentCard || loopExecState.loading) return;
+      const cid = currentCard.cardId;
+      const targetWallet = previewWalletOverride || walletState.address || '5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9';
+      const isReadOnlyPreview = !walletState.address || Boolean(previewWalletOverride);
+      const selBorrow = getActiveBorrowReserve(currentCard);
+      loopExecState = {
+        cardId: cid,
+        loading: true,
+        signing: false,
+        report: null,
+        signatures: [],
+        error: null,
+        walletNotice: isReadOnlyPreview ? 'Preview mode (no wallet connected): building & simulating real Kamino Multiply VersionedTx v0 on Solana mainnet.' : null,
+      };
+      renderLoopExec();
+      try {
+        const res = await fetch(`/api/cards/${encodeURIComponent(cid)}/loop-tx`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            walletAddress: targetWallet,
+            depositUsd: calcDepositUsd,
+            depositSolAmount: depositUnit === 'SOL' ? calcDepositSol : undefined,
+            leverage: calcLeverage,
+            borrowReserve: selBorrow?.reserve,
+            depositAsset: loopDepositAsset,
+            slippageBps: 50,
+            acknowledgeCapWarning: Boolean(acknowledgeCapWarning),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          loopExecState = { ...loopExecState, loading: false, error: data.error || 'Failed to build loop transaction' };
+        } else {
+          loopExecState = { ...loopExecState, loading: false, report: data, error: null };
+        }
+      } catch (err) {
+        loopExecState = { ...loopExecState, loading: false, error: err?.message || 'Network error' };
+      }
+      if (currentCard && currentCard.cardId === cid) renderLoopExec();
+    }
+
+    async function waitForTxConfirmation(signature, timeoutMs = 45000) {
+      const started = Date.now();
+      while (Date.now() - started < timeoutMs) {
+        await new Promise((r) => setTimeout(r, 1500));
+        try {
+          const res = await fetch('/api/tx-status?sig=' + encodeURIComponent(signature));
+          if (!res.ok) continue;
+          const st = await res.json();
+          if (st.err) throw new Error(`Transaction failed on-chain: ${JSON.stringify(st.err)}`);
+          if (st.confirmed) return true;
+        } catch (err) {
+          if (err?.message?.includes('failed on-chain')) throw err;
+        }
+      }
+      return false;
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return btoa(binary);
+    }
+
+    async function signAndSendLoopBundle() {
+      const r = loopExecState.report;
+      if (!r || !r.transactions?.length || loopExecState.signing) return;
+      if (!walletState.address || !walletState.provider) {
+        await toggleWalletConnection();
+        return;
+      }
+      loopExecState = { ...loopExecState, signing: true, error: null, signatures: [], walletNotice: null };
+      renderLoopExec();
+      try {
+        const web3 = await ensureSolanaWeb3();
+        const sigs = [];
+        for (let i = 0; i < r.transactions.length; i++) {
+          const item = r.transactions[i];
+          loopExecState = {
+            ...loopExecState,
+            walletNotice: `Signing ${item.label} (${i + 1}/${r.transactions.length}) in ${walletState.providerName || 'Wallet'}…`,
+            signatures: [...sigs],
+          };
+          renderLoopExec();
+          const bin = Uint8Array.from(atob(item.txBase64), (c) => c.charCodeAt(0));
+          const vtx = web3.VersionedTransaction.deserialize(bin);
+
+          let sig = null;
+          if (typeof walletState.provider.signTransaction === 'function') {
+            const signedVtx = await walletState.provider.signTransaction(vtx);
+            const signedBytes = signedVtx.serialize();
+            loopExecState = {
+              ...loopExecState,
+              walletNotice: `Broadcasting ${item.label} to Solana mainnet…`,
+              signatures: [...sigs],
+            };
+            renderLoopExec();
+            const sendRes = await fetch('/api/rpc/send-tx', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ signedTxBase64: bytesToBase64(signedBytes) }),
+            });
+            const sendData = await sendRes.json();
+            if (!sendRes.ok || !sendData.signature) {
+              throw new Error(sendData.error || 'Failed to broadcast signed transaction');
+            }
+            sig = sendData.signature;
+          } else {
+            const sent = await walletState.provider.signAndSendTransaction(vtx);
+            sig = typeof sent === 'string' ? sent : sent?.signature;
+          }
+
+          if (sig) {
+            sigs.push({ label: item.label, signature: sig, confirmed: false });
+            loopExecState = {
+              ...loopExecState,
+              walletNotice: `Confirming ${item.label} on Solana mainnet…`,
+              signatures: [...sigs],
+            };
+            renderLoopExec();
+            const ok = await waitForTxConfirmation(sig);
+            sigs[sigs.length - 1].confirmed = ok;
+          }
+        }
+        loopExecState = {
+          ...loopExecState,
+          signing: false,
+          signatures: sigs,
+          walletNotice: 'Confirmed on Solana mainnet — your position is now live on Kamino Finance.',
+        };
+        refreshWalletBalance();
+        if (walletState.address) loadPositions(walletState.address, { silent: true });
+      } catch (err) {
+        loopExecState = { ...loopExecState, signing: false, error: err?.message || 'Transaction rejected by wallet' };
+      }
+      renderLoopExec();
+    }
+
+    function renderLoopExec() {
+      const btn = document.getElementById('execLoopBtn');
+      const box = document.getElementById('loopExecOut');
+      if (!btn || !box || !currentCard) return;
+
+      const blocked = currentCard.routing === 'BLOCKED';
+      const isPlain = calcLeverage < 1.05;
+      btn.classList.toggle('is-blocked', blocked);
+
+      if (blocked) {
+        btn.disabled = true;
+        btn.textContent = 'Execution Blocked by rebonka';
+      } else if (loopExecState.loading) {
+        btn.disabled = true;
+        btn.textContent = isPlain ? 'Building Kamino Deposit tx…' : 'Building Kamino Flash-Loop tx…';
+      } else if (walletState.address) {
+        btn.disabled = false;
+        btn.textContent = isPlain
+          ? `Deposit ${currentCard.asset.symbol} (1.0×, No Debt)`
+          : `Build & Execute ${calcLeverage.toFixed(1)}× Loop on Kamino`;
+      } else {
+        btn.disabled = false;
+        btn.textContent = detectSolanaProvider()
+          ? isPlain
+            ? `Connect Wallet to Deposit (1.0×)`
+            : `Connect Wallet to Loop (${calcLeverage.toFixed(1)}×)`
+          : isPlain
+            ? `Build & Preview 1.0× Kamino Deposit`
+            : `Build & Preview ${calcLeverage.toFixed(1)}× Kamino Loop`;
+      }
+
+      if (loopExecState.cardId !== currentCard.cardId) {
+        box.innerHTML = '';
+        return;
+      }
+
+      const noticeHtml = loopExecState.walletNotice
+        ? `<div class="dim" style="font-size:11px;margin-top:8px;line-height:1.4;">${esc(loopExecState.walletNotice)}</div>`
+        : '';
+
+      if (loopExecState.loading) {
+        box.innerHTML = `${noticeHtml}<div class="sim-onchain-res"><span class="dim">Loading Kamino market, fetching live Jupiter flash-swap route, compiling VersionedTx v0 with LUTs, and pre-simulating on mainnet…</span></div>`;
+        return;
+      }
+      if (loopExecState.error) {
+        box.innerHTML = `${noticeHtml}<div class="sim-onchain-res res-bad"><strong class="c-red">Loop error:</strong> <span class="muted">${esc(loopExecState.error)}</span></div>`;
+        return;
+      }
+      const r = loopExecState.report;
+      if (!r) {
+        box.innerHTML = noticeHtml;
+        return;
+      }
+
+      if (r.status === 'REFUSED_BLOCKED') {
+        box.innerHTML = `
+          <div class="sim-onchain-res res-bad">
+            <div class="sim-onchain-head"><strong class="c-red">Blocked before tx build</strong><span class="mono dim" style="font-size:10.5px;">0 SOL</span></div>
+            <div class="muted" style="font-size:11.5px;line-height:1.4;">${esc(r.preflight.refusalReason || 'Blocked by rebonka deterministic gates.')}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (r.status === 'REFUSED_SIZE_CAP') {
+        box.innerHTML = `
+          <div class="sim-onchain-res" style="border-color:rgba(212,168,90,0.45);">
+            <div class="sim-onchain-head"><strong class="c-amber">Exceeds Safe Exit Cap</strong><span class="mono dim" style="font-size:10.5px;">Cap ${fmtExact(r.preflight.safeMaxDepositUsd)}</span></div>
+            <div class="muted" style="font-size:11.5px;line-height:1.45;">${esc(r.preflight.refusalReason)}</div>
+            <button type="button" class="exec-secondary-btn" onclick="buildLoopTxBundle(true, ${walletState.address ? 'null' : "'5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9'"})">Acknowledge exit-cap risk &amp; build tx anyway</button>
+          </div>
+        `;
+        return;
+      }
+
+      const loopTx = r.transactions.find((t) => t.kind === 'kamino_multiply_loop' || t.kind === 'kamino_deposit') || r.transactions[0];
+      const isDepOnly = r.targetLeverage <= 1.01;
+      const simOk = loopTx?.simulation?.err === null;
+      const sigsHtml = (loopExecState.signatures || []).length > 0
+        ? `
+          <div style="margin-top:10px;padding-top:9px;border-top:1px solid rgba(103,179,119,0.25);">
+            <strong class="c-green" style="font-size:12px;">${loopExecState.signatures.every((s) => s.confirmed) ? 'Confirmed on Solana Mainnet' : 'Sent to Solana Mainnet'}</strong>
+            ${loopExecState.signatures.map((s) => `
+              <div><a class="solscan-link" href="https://solscan.io/tx/${encodeURIComponent(s.signature)}" target="_blank" rel="noopener">${s.confirmed ? '✓ ' : ''}${esc(s.label)}: ${esc(s.signature.slice(0, 12))}… ↗</a></div>
+            `).join('')}
+            <div style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;">
+              <button type="button" class="solscan-link" style="background:none;border:0;padding:0;cursor:pointer;" onclick="openMyPositions()">View in My Positions →</button>
+              <a class="solscan-link" href="https://app.kamino.finance/lending" target="_blank" rel="noopener" style="color:var(--text);">Manage on Kamino ↗</a>
+            </div>
+          </div>
+        ` : '';
+
+      const allSent = (loopExecState.signatures || []).length > 0 && loopExecState.signatures.every((s) => s.confirmed);
+      const hasFatalSim = (r.transactions || []).some((t) => t.simulation?.fatal);
+      const actionHtml = allSent
+        ? ''
+        : hasFatalSim
+          ? `<div class="alert-note bad" style="margin-top:9px;font-size:11.5px;"><strong>Blocked by pre-simulation:</strong> Fix the simulation error above (e.g., lower leverage or check balance) before signing.</div>`
+          : walletState.address
+            ? `<button type="button" class="exec-sign-btn" ${loopExecState.signing ? 'disabled' : ''} onclick="signAndSendLoopBundle()">${loopExecState.signing ? 'Waiting for wallet signature…' : `Sign &amp; Send in ${esc(walletState.providerName || 'Wallet')} (${r.transactions.length} tx${r.transactions.length > 1 ? 's' : ''})`}</button>`
+            : `<button type="button" class="exec-secondary-btn" onclick="toggleWalletConnection()">Connect Phantom / Solflare to sign &amp; execute</button>`;
+
+      box.innerHTML = `
+        ${noticeHtml}
+        <div class="sim-onchain-res ${simOk ? 'res-ok' : ''}">
+          <div class="sim-onchain-head">
+            <strong class="${simOk ? 'c-green' : 'c-amber'}">${r.transactions.length > 1 ? `${r.transactions.length}-Step` : 'Atomic'} Kamino ${isDepOnly ? 'Deposit' : 'Multiply'} Tx Ready</strong>
+            <span class="mono dim" style="font-size:10.5px;">${loopTx ? `${loopTx.txSizeBytes}/1232 B` : ''}</span>
+          </div>
+          ${r.transactions.length > 1 ? `
+            <div class="dim" style="font-size:10.5px;margin-bottom:7px;line-height:1.45;">
+              ${r.transactions.map((t) => `<div>• ${esc(t.label)}</div>`).join('')}
+            </div>
+          ` : ''}
+          ${r.calcs ? `
+            <div class="sim-kv-list" style="margin-top:6px;gap:6px;">
+              <div class="sim-kv-row"><span class="k">Your deposit</span><span class="v mono">${r.depositAmountUi.toLocaleString('en-US')} ${esc(r.depositSymbol)}</span></div>
+              ${r.calcs.swapExpectedCollOutUi > 0 ? `<div class="sim-kv-row"><span class="k">${isDepOnly ? 'Jupiter swap' : 'Flash-swap (Jupiter)'}</span><span class="v mono">${r.calcs.swapDebtInUi.toLocaleString('en-US')} ${esc(isDepOnly ? r.depositSymbol : r.borrowSymbol)} → ${r.calcs.swapExpectedCollOutUi.toLocaleString('en-US')} ${esc(r.collateralSymbol)}</span></div>` : ''}
+              <div class="sim-kv-row"><span class="k">Kamino collateral</span><span class="v mono c-green">${r.calcs.collateralToDepositUi.toLocaleString('en-US')} ${esc(r.collateralSymbol)}</span></div>
+              <div class="sim-kv-row"><span class="k">Kamino debt</span><span class="v mono ${r.calcs.debtToBorrowUi > 0 ? 'c-amber' : 'dim'}">${r.calcs.debtToBorrowUi > 0 ? `${r.calcs.debtToBorrowUi.toLocaleString('en-US')} ${esc(r.borrowSymbol)}` : '0 (No debt)'}</span></div>
+              <div class="sim-kv-row"><span class="k">Wire bundle</span><span class="v mono dim">${loopTx?.instructionCount ?? 0} ixs · ${loopTx?.lookupTableCount ?? 0} LUTs</span></div>
+              ${r.fees.jupiterPlatformFeeBps > 0 ? `<div class="sim-kv-row"><span class="k">Integrator fee</span><span class="v mono dim">${(r.fees.jupiterPlatformFeeBps / 100).toFixed(2)}%</span></div>` : ''}
+            </div>
+          ` : ''}
+          ${loopTx?.simulation ? `
+            <div style="margin-top:8px;padding:7px 9px;border-radius:7px;background:#090b0a;border:1px solid rgba(226,236,228,0.06);font-size:11px;">
+              <span class="${simOk ? 'c-green' : 'c-amber'}" style="font-weight:600;">${simOk ? `Mainnet pre-sim passed (${loopTx.simulation.unitsConsumed?.toLocaleString('en-US') ?? '—'} CU)` : 'Mainnet pre-sim note:'}</span>
+              ${!simOk && loopTx.simulation.errSummary ? `<div class="muted" style="margin-top:3px;line-height:1.4;">${esc(loopTx.simulation.errSummary)}</div>` : ''}
+            </div>
+          ` : ''}
+          ${actionHtml}
+          ${sigsHtml}
+          ${(r.receipts || []).length > 0 ? `
+            <div class="receipt-chips" style="margin-top:8px;">
+              ${r.receipts.map((rc) => `<button type="button" class="receipt-chip" onclick="openReceipt('${esc(rc.id)}')">[${esc(rc.source)}] ${esc(rc.id.slice(0, 20))}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
     }
 
     async function runOnchainSim(force = false) {
@@ -3513,6 +4244,518 @@
         <span>Borrow APY <strong>${d.borrowApyPct}%</strong></span>
         <span>CG Pool Wick <strong>${d.poolDailyWickPct != null ? d.poolDailyWickPct + '%' : '—'}</strong></span>
       `;
+    }
+
+    // ==================== ACTIVE POSITIONS PAGE & 1-CLICK CLOSE ====================
+    let positionsState = { wallet: null, loading: false, report: null, error: null, filter: 'all' };
+    const closePosStates = new Map(); // obligationAddress -> { loading, signing, report, signatures, error, notice }
+
+    function getCloseState(oblAddr) {
+      return closePosStates.get(oblAddr) || { loading: false, signing: false, report: null, signatures: [], error: null, notice: null };
+    }
+
+    async function prepareClosePosition(oblAddr, kaminoMarket, ownerWallet) {
+      const targetWallet = ownerWallet || walletState.address || positionsState.wallet;
+      if (!targetWallet) {
+        await toggleWalletConnection();
+        return;
+      }
+      closePosStates.set(oblAddr, { loading: true, signing: false, report: null, signatures: [], error: null, notice: null });
+      renderPositions();
+      renderAssetActivePosition();
+      try {
+        const res = await fetch('/api/positions/close-tx', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            walletAddress: targetWallet,
+            kaminoMarket,
+            obligationAddress: oblAddr,
+            receiveAsset: 'borrow',
+            slippageBps: 75,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          closePosStates.set(oblAddr, { loading: false, signing: false, report: null, signatures: [], error: data.error || 'Failed to build close tx', notice: null });
+        } else {
+          closePosStates.set(oblAddr, { loading: false, signing: false, report: data, signatures: [], error: null, notice: null });
+        }
+      } catch (err) {
+        closePosStates.set(oblAddr, { loading: false, signing: false, report: null, signatures: [], error: err?.message || 'Network error', notice: null });
+      }
+      renderPositions();
+      renderAssetActivePosition();
+    }
+
+    function cancelClosePosition(oblAddr) {
+      closePosStates.delete(oblAddr);
+      renderPositions();
+      renderAssetActivePosition();
+    }
+
+    async function executeClosePosition(oblAddr) {
+      const st = getCloseState(oblAddr);
+      const r = st.report;
+      if (!r || !r.transactions?.length || st.signing) return;
+      if (!walletState.address || !walletState.provider) {
+        await toggleWalletConnection();
+        return;
+      }
+      if (walletState.address !== r.walletAddress) {
+        closePosStates.set(oblAddr, {
+          ...st,
+          error: `Connected wallet (${walletState.address.slice(0, 4)}…${walletState.address.slice(-4)}) does not match obligation owner (${r.walletAddress.slice(0, 4)}…${r.walletAddress.slice(-4)}).`,
+        });
+        renderPositions();
+        renderAssetActivePosition();
+        return;
+      }
+
+      closePosStates.set(oblAddr, { ...st, signing: true, error: null, signatures: [], notice: null });
+      renderPositions();
+      renderAssetActivePosition();
+      try {
+        const web3 = await ensureSolanaWeb3();
+        const sigs = [];
+        for (let i = 0; i < r.transactions.length; i++) {
+          const item = r.transactions[i];
+          closePosStates.set(oblAddr, {
+            ...getCloseState(oblAddr),
+            notice: `Signing ${item.label} in ${walletState.providerName || 'Wallet'}…`,
+            signatures: [...sigs],
+          });
+          renderPositions();
+          renderAssetActivePosition();
+
+          const bin = Uint8Array.from(atob(item.txBase64), (c) => c.charCodeAt(0));
+          const vtx = web3.VersionedTransaction.deserialize(bin);
+          let sig = null;
+          if (typeof walletState.provider.signTransaction === 'function') {
+            const signedVtx = await walletState.provider.signTransaction(vtx);
+            closePosStates.set(oblAddr, {
+              ...getCloseState(oblAddr),
+              notice: `Broadcasting close transaction to Solana mainnet…`,
+              signatures: [...sigs],
+            });
+            renderPositions();
+            renderAssetActivePosition();
+            const sendRes = await fetch('/api/rpc/send-tx', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ signedTxBase64: bytesToBase64(signedVtx.serialize()) }),
+            });
+            const sendData = await sendRes.json();
+            if (!sendRes.ok || !sendData.signature) {
+              throw new Error(sendData.error || 'Failed to broadcast close transaction');
+            }
+            sig = sendData.signature;
+          } else {
+            const sent = await walletState.provider.signAndSendTransaction(vtx);
+            sig = typeof sent === 'string' ? sent : sent?.signature;
+          }
+
+          if (sig) {
+            sigs.push({ label: item.label, signature: sig, confirmed: false });
+            closePosStates.set(oblAddr, {
+              ...getCloseState(oblAddr),
+              notice: `Confirming close transaction on Solana mainnet…`,
+              signatures: [...sigs],
+            });
+            renderPositions();
+            renderAssetActivePosition();
+            const ok = await waitForTxConfirmation(sig);
+            sigs[sigs.length - 1].confirmed = ok;
+          }
+        }
+        closePosStates.set(oblAddr, {
+          ...getCloseState(oblAddr),
+          signing: false,
+          signatures: sigs,
+          notice: 'Position closed on Solana mainnet — funds returned to your wallet.',
+        });
+        refreshWalletBalance();
+        setTimeout(() => {
+          if (walletState.address) loadPositions(walletState.address, { silent: true });
+        }, 2500);
+      } catch (err) {
+        closePosStates.set(oblAddr, {
+          ...getCloseState(oblAddr),
+          signing: false,
+          error: err?.message || 'Close transaction rejected by wallet',
+        });
+      }
+      renderPositions();
+      renderAssetActivePosition();
+    }
+
+    function renderClosePanelHtml(oblAddr, ownerWallet) {
+      const st = getCloseState(oblAddr);
+      if (!st.loading && !st.report && !st.error && !st.signatures?.length) return '';
+      if (st.loading) {
+        return `<div class="pos-close-drawer"><span class="dim">Building Kamino close / unwind transaction and pre-simulating on Solana mainnet…</span></div>`;
+      }
+      if (st.error) {
+        return `
+          <div class="pos-close-drawer">
+            <strong class="c-red">Close error:</strong> <span class="muted">${esc(st.error)}</span>
+            <div style="margin-top:6px;"><button type="button" class="sim-force-link" onclick="cancelClosePosition('${esc(oblAddr)}')">Dismiss</button></div>
+          </div>
+        `;
+      }
+      const r = st.report;
+      if (!r) return '';
+      const tx0 = r.transactions[0];
+      const simOk = r.transactions.every((t) => t.simulation?.err === null);
+      const isOwnerConnected = walletState.address && walletState.address === r.walletAddress;
+
+      const sigsHtml = (st.signatures || []).length > 0
+        ? `
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(103,179,119,0.25);">
+            <strong class="c-green">${st.signatures.every((s) => s.confirmed) ? 'Position Closed on Solana Mainnet' : 'Close Tx Sent'}</strong>
+            ${st.signatures.map((s) => `<div><a class="solscan-link" href="https://solscan.io/tx/${encodeURIComponent(s.signature)}" target="_blank" rel="noopener">${s.confirmed ? '✓ ' : ''}${esc(s.label)}: ${esc(s.signature.slice(0, 12))}… ↗</a></div>`).join('')}
+          </div>
+        ` : '';
+
+      const actionHtml = (st.signatures || []).length > 0
+        ? ''
+        : isOwnerConnected
+          ? `
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+              <button type="button" class="pos-close-btn" style="flex:1;" ${st.signing ? 'disabled' : ''} onclick="executeClosePosition('${esc(oblAddr)}')">
+                ${st.signing ? 'Waiting for Phantom…' : `Confirm &amp; Close in ${esc(walletState.providerName || 'Wallet')}`}
+              </button>
+              <button type="button" class="row-action" onclick="cancelClosePosition('${esc(oblAddr)}')">Cancel</button>
+            </div>
+          `
+          : `
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="wallet-btn" onclick="toggleWalletConnection()">Connect Owner Wallet to Close</button>
+              <button type="button" class="row-action" onclick="cancelClosePosition('${esc(oblAddr)}')">Cancel</button>
+            </div>
+          `;
+
+      return `
+        <div class="pos-close-drawer ${simOk ? 'pcd-ok' : ''}">
+          <div class="sim-onchain-head">
+            <strong class="${simOk ? 'c-green' : 'c-amber'}">${r.mode === 'plain_withdraw' ? 'Full Withdraw Ready (1.0×)' : 'Atomic Flash-Unwind Ready'}</strong>
+            <span class="mono dim" style="font-size:10.5px;">${tx0 ? `${tx0.txSizeBytes}/1232 B · ${tx0.simulation.unitsConsumed?.toLocaleString('en-US') ?? '—'} CU` : ''}</span>
+          </div>
+          <div class="sim-kv-list" style="margin-top:4px;gap:5px;">
+            <div class="sim-kv-row"><span class="k">Withdrawing collateral</span><span class="v mono">${r.depositedUi} ${esc(r.collateralSymbol)}</span></div>
+            ${r.borrowedUi > 0 ? `<div class="sim-kv-row"><span class="k">Repaying debt</span><span class="v mono c-amber">${r.borrowedUi} ${esc(r.borrowSymbol || '')}</span></div>` : ''}
+            <div class="sim-kv-row"><span class="k">Est. returned to wallet</span><span class="v mono c-green">${r.estReceiveUi != null ? `${r.estReceiveUi} ${esc(r.receiveSymbol)}` : esc(r.receiveSymbol)}</span></div>
+            <div class="sim-kv-row"><span class="k">Mainnet pre-simulation</span><span class="v mono ${simOk ? 'c-green' : 'c-amber'}">${simOk ? 'Passed (err: null)' : esc(tx0?.simulation?.errSummary || 'Check wallet')}</span></div>
+          </div>
+          ${st.notice ? `<div class="dim" style="font-size:11px;margin-top:7px;">${esc(st.notice)}</div>` : ''}
+          ${actionHtml}
+          ${sigsHtml}
+        </div>
+      `;
+    }
+
+    function renderAssetActivePosition() {
+      const box = document.getElementById('assetActivePosBox');
+      if (!box || !currentCard) return;
+      const activeWallet = walletState.address || positionsState.wallet;
+      const allPos = positionsState.report?.positions || [];
+      if (!activeWallet || allPos.length === 0) {
+        box.innerHTML = '';
+        return;
+      }
+      const matching = allPos.filter(
+        (p) =>
+          p.kaminoMarket === currentCard.asset.kaminoMarket &&
+          p.deposits.some((d) => d.reserve === currentCard.asset.kaminoReserve),
+      );
+      if (matching.length === 0) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = matching.map((p) => {
+        const isLoop = p.positionType === 'looped';
+        const st = getCloseState(p.obligationAddress);
+        return `
+          <div class="active-pos-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:600;">Your Active ${esc(currentCard.asset.symbol)} Position</div>
+                <div class="mono dim" style="font-size:10.5px;">${esc(p.obligationAddress.slice(0, 6))}…${esc(p.obligationAddress.slice(-4))} · ${esc(p.humanTag)}</div>
+              </div>
+              <span class="pos-type-pill ${isLoop ? 'tp-looped' : 'tp-plain'}">${isLoop ? `${p.leverage.toFixed(2)}× Looped` : '1.0× No Debt'}</span>
+            </div>
+            <div class="sim-kv-list" style="margin-top:0;gap:6px;">
+              <div class="sim-kv-row"><span class="k">Net equity</span><span class="v mono c-green">${fmtExact(p.netValueUsd)}</span></div>
+              <div class="sim-kv-row"><span class="k">Supplied / Debt</span><span class="v mono">${fmtExact(p.depositedUsd)} / <span class="${p.borrowedUsd > 0 ? 'c-amber' : 'dim'}">${fmtExact(p.borrowedUsd)}</span></span></div>
+              <div class="sim-kv-row"><span class="k">LTV</span><span class="v mono">${p.ltvPct.toFixed(1)}%${isLoop && p.liquidationLtvPct ? ` / ${p.liquidationLtvPct}% liq` : ' (Safe)'}</span></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px;">
+              <button type="button" class="pos-close-btn" style="flex:1;" ${st.loading ? 'disabled' : ''} onclick="prepareClosePosition('${esc(p.obligationAddress)}', '${esc(p.kaminoMarket)}', '${esc(activeWallet)}')">
+                ${isLoop ? 'Unwind &amp; Close Position' : 'Close Position (Withdraw All)'}
+              </button>
+              <button type="button" class="row-action" onclick="openMyPositions()">All Positions</button>
+            </div>
+            ${renderClosePanelHtml(p.obligationAddress, activeWallet)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openMyPositions() {
+      showSection('positions');
+      if (walletState.address) {
+        const inp = document.getElementById('posWalletInput');
+        if (inp) inp.value = walletState.address;
+        loadPositions(walletState.address);
+      }
+    }
+
+    function onOpenPositionsTab() {
+      const inp = document.getElementById('posWalletInput');
+      const target = (inp && inp.value.trim()) || walletState.address || positionsState.wallet || '';
+      if (target && (target !== positionsState.wallet || !positionsState.report)) {
+        if (inp && !inp.value.trim()) inp.value = target;
+        loadPositions(target);
+      } else {
+        renderPositions();
+      }
+    }
+
+    function setPositionsFilter(f) {
+      positionsState.filter = f;
+      renderPositions();
+    }
+
+    async function loadPositions(walletOverride, opts = {}) {
+      const inp = document.getElementById('posWalletInput');
+      const target = (walletOverride ?? (inp ? inp.value.trim() : '') ?? walletState.address ?? '').trim();
+      if (!target) {
+        positionsState = { ...positionsState, wallet: null, report: null, error: null, loading: false };
+        renderPositions();
+        renderAssetActivePosition();
+        return;
+      }
+      if (inp && inp.value.trim() !== target) inp.value = target;
+      positionsState = { ...positionsState, wallet: target, loading: !opts.silent, error: null };
+      if (!opts.silent) renderPositions();
+      try {
+        const res = await fetch('/api/positions?wallet=' + encodeURIComponent(target));
+        const data = await res.json();
+        if (!res.ok) {
+          positionsState = { ...positionsState, loading: false, report: null, error: data.error || 'Failed to load positions' };
+        } else {
+          positionsState = { ...positionsState, loading: false, report: data, error: null };
+        }
+      } catch (err) {
+        positionsState = { ...positionsState, loading: false, report: null, error: err?.message || 'Network error' };
+      }
+      renderPositions();
+      renderAssetActivePosition();
+    }
+
+    function renderPositions() {
+      const kpisEl = document.getElementById('positionsKpis');
+      const listEl = document.getElementById('positionsList');
+      const metaEl = document.getElementById('positionsMeta');
+      const pillsEl = document.getElementById('posFilterPills');
+      if (!kpisEl || !listEl) return;
+
+      const r = positionsState.report;
+      const allPos = r?.positions || [];
+      const loopedCnt = allPos.filter((p) => p.positionType === 'looped').length;
+      const plainCnt = allPos.filter((p) => p.positionType === 'unleveraged').length;
+
+      if (pillsEl) {
+        pillsEl.innerHTML = `
+          <button type="button" class="pos-filter-btn ${positionsState.filter === 'all' ? 'active' : ''}" onclick="setPositionsFilter('all')">All (${allPos.length})</button>
+          <button type="button" class="pos-filter-btn ${positionsState.filter === 'looped' ? 'active' : ''}" onclick="setPositionsFilter('looped')">Looped (${loopedCnt})</button>
+          <button type="button" class="pos-filter-btn ${positionsState.filter === 'unleveraged' ? 'active' : ''}" onclick="setPositionsFilter('unleveraged')">No Leverage · 1.0× (${plainCnt})</button>
+        `;
+      }
+
+      if (positionsState.loading) {
+        if (metaEl) metaEl.textContent = `Scanning Kamino markets for ${positionsState.wallet.slice(0, 6)}…`;
+        kpisEl.innerHTML = '';
+        listEl.innerHTML = `<div class="pos-empty"><div class="muted">Scanning all active Kamino markets on Solana mainnet…</div></div>`;
+        return;
+      }
+
+      if (positionsState.error) {
+        if (metaEl) metaEl.textContent = 'Error';
+        kpisEl.innerHTML = '';
+        listEl.innerHTML = `<div class="pos-empty"><strong class="c-red">${esc(positionsState.error)}</strong></div>`;
+        return;
+      }
+
+      if (!r) {
+        if (metaEl) metaEl.textContent = 'Connect wallet or enter address';
+        kpisEl.innerHTML = '';
+        listEl.innerHTML = `
+          <div class="pos-empty">
+            <div style="font-size:15px;font-weight:600;margin-bottom:6px;">Track all your live Kamino positions in one place</div>
+            <div class="muted" style="max-width:480px;margin:0 auto 16px;font-size:13px;">
+              Connect Phantom / Solflare or paste any Solana wallet address above to inspect active looped (Multiply / Borrow) and unleveraged (1.0×) positions alongside rebonka exit liquidity checks.
+            </div>
+            <button type="button" class="wallet-btn" onclick="toggleWalletConnection()">Connect Wallet</button>
+          </div>
+        `;
+        return;
+      }
+
+      const s = r.summary;
+      if (metaEl) {
+        metaEl.textContent = `${r.walletAddress.slice(0, 4)}…${r.walletAddress.slice(-4)} · ${r.marketsScanned} Kamino markets scanned`;
+      }
+
+      kpisEl.innerHTML = `
+        <div class="kpi-tile">
+          <div class="k">Net Equity Value</div>
+          <div class="v">${fmtExact(s.totalNetValueUsd)}</div>
+          <div class="s">${s.activeCount} active position${s.activeCount === 1 ? '' : 's'}</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k">Total Collateral Supplied</div>
+          <div class="v c-green">${fmtExact(s.totalDepositedUsd)}</div>
+          <div class="s">${s.unleveragedCount} unleveraged (1.0×)</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k">Total Borrowed Debt</div>
+          <div class="v ${s.totalBorrowedUsd > 0 ? 'c-amber' : 'muted'}">${fmtExact(s.totalBorrowedUsd)}</div>
+          <div class="s">${s.loopedCount} looped / leveraged</div>
+        </div>
+        <div class="kpi-tile">
+          <div class="k">Est. Net Yield</div>
+          <div class="v ${s.weightedNetApyPct == null ? 'muted' : s.weightedNetApyPct >= 0 ? 'c-green' : 'c-red'}">${s.weightedNetApyPct != null ? `${s.weightedNetApyPct >= 0 ? '+' : ''}${s.weightedNetApyPct.toFixed(2)}%` : '—'}</div>
+          <div class="s">${s.estAnnualProfitUsd != null ? `${fmtSigned(s.estAnnualProfitUsd)}/yr` : '—'}${s.atRiskCount > 0 ? ` · ${s.atRiskCount} exit alert${s.atRiskCount === 1 ? '' : 's'}` : ''}</div>
+        </div>
+      `;
+
+      const visible = allPos.filter((p) => positionsState.filter === 'all' || p.positionType === positionsState.filter);
+      if (visible.length === 0) {
+        const emptyMsg = allPos.length === 0
+          ? `No active Kamino obligations found for ${r.walletAddress.slice(0, 6)}…${r.walletAddress.slice(-4)} across ${r.marketsScanned} markets.`
+          : positionsState.filter === 'looped'
+            ? 'No active looped (leveraged) positions on this wallet.'
+            : 'No unleveraged (1.0×) supply-only positions on this wallet.';
+        listEl.innerHTML = `
+          <div class="pos-empty">
+            <div class="muted" style="margin-bottom:12px;">${esc(emptyMsg)}</div>
+            <button type="button" class="row-action" onclick="showSection('markets')">Browse Kamino Markets →</button>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = visible.map((p) => {
+        const isLoop = p.positionType === 'looped';
+        const exitBadge = p.exitHealth === 'UNSCANNED'
+          ? `<span class="status-tag st-UNKNOWN"><i></i>Unscanned</span>`
+          : statusTag(p.exitHealth, routeLabel(p.exitHealth));
+
+        const depRows = p.deposits.map((d) => `
+          <div class="pos-leg-row">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              ${tokenIconHtml(d.symbol, d.imageUrl, 'sm')}
+              <strong>${esc(d.symbol)}</strong>
+              ${d.apyPct != null ? `<span class="mono c-green" style="font-size:11px;">+${d.apyPct.toFixed(2)}%</span>` : ''}
+            </span>
+            <span class="mono">${fmtExact(d.usdValue)}${d.exitCoveragePct != null ? ` <span class="dim" style="font-size:11px;">(${d.exitCoveragePct >= 100 ? d.exitCoveragePct.toFixed(0) : d.exitCoveragePct.toFixed(1)}% cov)</span>` : ''}</span>
+          </div>
+        `).join('');
+
+        const borRows = p.borrows.length > 0
+          ? p.borrows.map((b) => `
+              <div class="pos-leg-row">
+                <span style="display:inline-flex;align-items:center;gap:8px;">
+                  ${tokenIconHtml(b.symbol, b.imageUrl, 'sm')}
+                  <strong>${esc(b.symbol)}</strong>
+                  ${b.apyPct != null ? `<span class="mono c-amber" style="font-size:11px;">−${b.apyPct.toFixed(2)}%</span>` : ''}
+                </span>
+                <span class="mono c-amber">${fmtExact(b.usdValue)}</span>
+              </div>
+            `).join('')
+          : `<div class="dim" style="font-size:12px;padding:6px 0;">No active debt — unleveraged 1.0× supply position.</div>`;
+
+        return `
+          <div class="pos-card ${p.exitHealth === 'BLOCKED' ? 'pc-blocked' : ''}">
+            <div class="pos-card-head">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                ${tokenIconHtml(p.primarySymbol, p.primaryImageUrl)}
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong style="font-size:16px;">${esc(p.primarySymbol)}</strong>
+                    <span class="muted" style="font-size:13px;">· ${esc(p.kaminoMarketName)}</span>
+                  </div>
+                  <div class="mono dim" style="font-size:11px;margin-top:2px;">
+                    Obligation ${esc(p.obligationAddress.slice(0, 8))}…${esc(p.obligationAddress.slice(-6))} · ${esc(p.humanTag)}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pos-type-pill ${isLoop ? 'tp-looped' : 'tp-plain'}">
+                  ${isLoop ? `Looped · ${p.leverage.toFixed(2)}×` : 'No Leverage · 1.0×'}
+                </span>
+                ${exitBadge}
+              </div>
+            </div>
+
+            <div class="pos-metrics-grid">
+              <div class="pos-m">
+                <div class="k">Net Equity</div>
+                <div class="v">${fmtExact(p.netValueUsd)}</div>
+                <div class="s">${p.leverage.toFixed(2)}× leverage</div>
+              </div>
+              <div class="pos-m">
+                <div class="k">Supplied Collateral</div>
+                <div class="v c-green">${fmtExact(p.depositedUsd)}</div>
+                <div class="s">${p.deposits.length} reserve${p.deposits.length === 1 ? '' : 's'}</div>
+              </div>
+              <div class="pos-m">
+                <div class="k">Borrowed Debt</div>
+                <div class="v ${p.borrowedUsd > 0 ? 'c-amber' : 'muted'}">${fmtExact(p.borrowedUsd)}</div>
+                <div class="s">${p.borrows.length > 0 ? p.borrows.map((b) => b.symbol).join(', ') : 'Zero debt'}</div>
+              </div>
+              <div class="pos-m">
+                <div class="k">LTV / Liquidation</div>
+                <div class="v ${!isLoop ? 'c-green' : p.priceDropToLiqPct != null && p.priceDropToLiqPct > -12 ? 'c-red' : 'c-amber'}">${p.ltvPct.toFixed(1)}%</div>
+                <div class="s">${isLoop ? `Liq ${p.liquidationLtvPct ?? '—'}% · ${p.priceDropToLiqPct != null ? p.priceDropToLiqPct.toFixed(1) + '% buf' : '—'}` : 'Safe (0% LTV)'}</div>
+              </div>
+              <div class="pos-m">
+                <div class="k">Est. Net APY</div>
+                <div class="v ${p.netApyPct == null ? 'muted' : p.netApyPct >= 0 ? 'c-green' : 'c-red'}">${p.netApyPct != null ? `${p.netApyPct >= 0 ? '+' : ''}${p.netApyPct.toFixed(2)}%` : '—'}</div>
+                <div class="s">${p.estAnnualProfitUsd != null ? `${fmtSigned(p.estAnnualProfitUsd)}/yr` : '—'}</div>
+              </div>
+            </div>
+
+            <div class="pos-legs-grid">
+              <div class="pos-leg-col">
+                <div class="lk">Collateral Supplied</div>
+                ${depRows}
+              </div>
+              <div class="pos-leg-col">
+                <div class="lk">Borrowed Assets</div>
+                ${borRows}
+              </div>
+            </div>
+
+            <div class="pos-card-foot">
+              <div class="muted" style="font-size:12px;">
+                <strong style="color:${p.exitHealth === 'BLOCKED' ? 'var(--red)' : p.exitHealth === 'WATCH' ? 'var(--amber)' : 'var(--sage)'};">Exit check:</strong>
+                ${esc(p.exitHealthNote)}
+              </div>
+              <div class="pos-actions">
+                <button type="button" class="pos-close-btn" ${getCloseState(p.obligationAddress).loading ? 'disabled' : ''} onclick="prepareClosePosition('${esc(p.obligationAddress)}', '${esc(p.kaminoMarket)}', '${esc(r.walletAddress)}')">
+                  ${isLoop ? 'Unwind &amp; Close' : 'Close Position'}
+                </button>
+                ${p.primaryCardId ? `<button type="button" class="row-action" onclick="openDrawer('${esc(p.primaryCardId)}')">Inspect &amp; Simulate</button>` : ''}
+                <a class="row-action" href="${esc(p.kaminoUrl)}" target="_blank" rel="noopener">Kamino ↗</a>
+                <a class="row-action" href="https://solscan.io/account/${encodeURIComponent(p.obligationAddress)}" target="_blank" rel="noopener">Solscan ↗</a>
+              </div>
+            </div>
+            ${renderClosePanelHtml(p.obligationAddress, r.walletAddress)}
+          </div>
+        `;
+      }).join('');
     }
 
     // ==================== RECEIPT MODAL ====================

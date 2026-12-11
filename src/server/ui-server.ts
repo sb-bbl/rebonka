@@ -13,6 +13,8 @@ import { runKaminoScan } from '../engine/scanner.js';
 import { buildMatryoshkaChains, loadAllCardsFromDir } from '../engine/chains.js';
 import { replayTargetFromCard, runAssetReplay } from '../engine/replay.js';
 import { simulateKaminoPreflightTx } from '../engine/simulate.js';
+import { buildKaminoClosePositionTransaction, buildKaminoLoopTransaction } from '../engine/loop.js';
+import { fetchWalletKaminoPositions } from '../engine/positions.js';
 import { FeasibilityCard } from '../engine/types.js';
 
 const ROOT = process.cwd();
@@ -326,6 +328,29 @@ function findReceiptFile(receiptId: string): string | null {
   return null;
 }
 
+let cachedSolanaWeb3Path: string | null | undefined = undefined;
+function findSolanaWeb3IifePath(): string | null {
+  if (cachedSolanaWeb3Path !== undefined) return cachedSolanaWeb3Path;
+  const direct = join(ROOT, 'node_modules', '@solana', 'web3.js', 'lib', 'index.iife.min.js');
+  if (existsSync(direct)) {
+    cachedSolanaWeb3Path = direct;
+    return direct;
+  }
+  const pnpmDir = join(ROOT, 'node_modules', '.pnpm');
+  if (existsSync(pnpmDir)) {
+    for (const entry of readdirSync(pnpmDir)) {
+      if (!entry.startsWith('@solana+web3.js@')) continue;
+      const cand = join(pnpmDir, entry, 'node_modules', '@solana', 'web3.js', 'lib', 'index.iife.min.js');
+      if (existsSync(cand)) {
+        cachedSolanaWeb3Path = cand;
+        return cand;
+      }
+    }
+  }
+  cachedSolanaWeb3Path = null;
+  return null;
+}
+
 function safeCardPath(cardId: string): string | null {
   const safeName = cardId.replace(/[^a-zA-Z0-9_-]/g, '_');
   const target = resolve(CARDS_DIR, `${safeName}.json`);
@@ -347,6 +372,21 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'GET' && pathname === '/landing') {
     res.writeHead(302, { location: '/' });
     res.end();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/vendor/solana-web3.min.js') {
+    const bundlePath = findSolanaWeb3IifePath();
+    if (!bundlePath) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('solana-web3 browser bundle not found');
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': 'application/javascript; charset=utf-8',
+      'cache-control': 'public, max-age=86400',
+    });
+    res.end(readFileSync(bundlePath));
     return;
   }
 
@@ -682,6 +722,266 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       sendJson(res, 500, {
         error: err instanceof Error ? err.message : 'On-chain simulation failed',
       });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname.startsWith('/api/cards/') && pathname.endsWith('/loop-tx')) {
+    const cardId = decodeURIComponent(
+      pathname.slice('/api/cards/'.length, -'/loop-tx'.length),
+    );
+    const cardPath = safeCardPath(cardId);
+    if (!cardPath) {
+      sendJson(res, 404, { error: `Card not found: ${cardId}` });
+      return;
+    }
+    if (!checkSimRateLimit(req, res)) return;
+
+    try {
+      const body = await readJsonBody(req);
+      const card = JSON.parse(readFileSync(cardPath, 'utf8')) as FeasibilityCard;
+      const walletAddress = typeof body.walletAddress === 'string' ? body.walletAddress.trim() : '';
+      if (!walletAddress || walletAddress.length < 32 || walletAddress.length > 48) {
+        sendJson(res, 400, { error: 'Valid Solana walletAddress is required to build loop transaction' });
+        return;
+      }
+      const depositUsd = Number(body.depositUsd ?? 0);
+      if (!Number.isFinite(depositUsd) || depositUsd <= 0 || depositUsd > 100_000_000) {
+        sendJson(res, 400, { error: 'depositUsd must be a positive number' });
+        return;
+      }
+      const leverage = Number(body.leverage ?? 1.0);
+      if (!Number.isFinite(leverage) || leverage < 1.0) {
+        sendJson(res, 400, { error: 'leverage must be at least 1.0x' });
+        return;
+      }
+      const borrowReserve =
+        typeof body.borrowReserve === 'string' && body.borrowReserve.trim()
+          ? body.borrowReserve.trim()
+          : undefined;
+      const depositAsset =
+        body.depositAsset === 'collateral'
+          ? 'collateral'
+          : body.depositAsset === 'sol'
+            ? 'sol'
+            : 'borrow';
+      const depositSolRaw = Number(body.depositSolAmount);
+      const depositSolAmount =
+        Number.isFinite(depositSolRaw) && depositSolRaw > 0 ? depositSolRaw : undefined;
+      const slippageBps = Math.min(500, Math.max(10, Number(body.slippageBps ?? 50) || 50));
+      const acknowledgeCapWarning = body.acknowledgeCapWarning === true;
+
+      const runId = `loop_${card.asset.symbol}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const recorder = new ReceiptRecorder({ persistDir: join(RECEIPTS_DIR, runId) });
+      const feeBpsRaw = Number(process.env.REBONKA_FEE_BPS ?? 0);
+
+      const report = await buildKaminoLoopTransaction({
+        card,
+        walletAddress,
+        depositUsd,
+        leverage,
+        borrowReserve,
+        depositAsset,
+        depositSolAmount,
+        slippageBps,
+        acknowledgeCapWarning,
+        rpcUrl: process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com',
+        jupiterBaseUrl: process.env.JUPITER_API_BASE_URL ?? 'https://lite-api.jup.ag',
+        jupiterApiKey: process.env.JUPITER_API_KEY,
+        kaminoApiBaseUrl: process.env.KAMINO_API_BASE_URL ?? 'https://api.kamino.finance',
+        feeWallet: process.env.REBONKA_FEE_WALLET || undefined,
+        feeBps: Number.isFinite(feeBpsRaw) ? feeBpsRaw : 0,
+        kaminoReferrer: process.env.REBONKA_KAMINO_REFERRER || undefined,
+        recorder,
+      });
+
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Failed to build Kamino loop transaction',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/positions/close-tx') {
+    if (!checkSimRateLimit(req, res)) return;
+    try {
+      const body = await readJsonBody(req);
+      const walletAddress = typeof body.walletAddress === 'string' ? body.walletAddress.trim() : '';
+      const kaminoMarket = typeof body.kaminoMarket === 'string' ? body.kaminoMarket.trim() : '';
+      const obligationAddress = typeof body.obligationAddress === 'string' ? body.obligationAddress.trim() : '';
+      if (!walletAddress || !kaminoMarket || !obligationAddress) {
+        sendJson(res, 400, { error: 'walletAddress, kaminoMarket, and obligationAddress are required' });
+        return;
+      }
+      const receiveAsset = body.receiveAsset === 'collateral' ? 'collateral' : 'borrow';
+      const slippageBps = Math.min(500, Math.max(10, Number(body.slippageBps ?? 75) || 75));
+      const runId = `close_${obligationAddress.slice(0, 8)}_${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const recorder = new ReceiptRecorder({ persistDir: join(RECEIPTS_DIR, runId) });
+      const feeBpsRaw = Number(process.env.REBONKA_FEE_BPS ?? 0);
+
+      const report = await buildKaminoClosePositionTransaction({
+        walletAddress,
+        kaminoMarket,
+        obligationAddress,
+        receiveAsset,
+        slippageBps,
+        rpcUrl: process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com',
+        jupiterBaseUrl: process.env.JUPITER_API_BASE_URL ?? 'https://lite-api.jup.ag',
+        jupiterApiKey: process.env.JUPITER_API_KEY,
+        kaminoApiBaseUrl: process.env.KAMINO_API_BASE_URL ?? 'https://api.kamino.finance',
+        feeWallet: process.env.REBONKA_FEE_WALLET || undefined,
+        feeBps: Number.isFinite(feeBpsRaw) ? feeBpsRaw : 0,
+        recorder,
+      });
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Failed to build close position transaction',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/positions') {
+    const wallet = (url.searchParams.get('wallet') ?? '').trim();
+    if (!wallet || wallet.length < 32 || wallet.length > 48) {
+      sendJson(res, 400, { error: 'Valid Solana wallet address is required (?wallet=...)' });
+      return;
+    }
+    try {
+      const cards = loadAllCardsFromDir(CARDS_DIR);
+      const report = await fetchWalletKaminoPositions({
+        walletAddress: wallet,
+        cards,
+        mintLogoMap: getTokenLogoMap(),
+        kaminoApiBaseUrl: process.env.KAMINO_API_BASE_URL ?? 'https://api.kamino.finance',
+      });
+      sendJson(res, 200, report);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : 'Failed to load Kamino positions',
+      });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/wallet-balance') {
+    const addr = (url.searchParams.get('address') ?? '').trim();
+    if (!addr || addr.length < 32 || addr.length > 48) {
+      sendJson(res, 400, { error: 'Invalid Solana wallet address' });
+      return;
+    }
+    try {
+      const rpcUrl = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
+      const rpcRes = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getBalance',
+          params: [addr, { commitment: 'confirmed' }],
+        }),
+      });
+      const json = (await rpcRes.json()) as {
+        result?: { value?: number };
+        error?: { message?: string };
+      };
+      if (!rpcRes.ok || json.error) {
+        sendJson(res, 502, { error: json.error?.message ?? 'RPC getBalance failed' });
+        return;
+      }
+      const lamports = Number(json.result?.value ?? 0);
+      sendJson(res, 200, {
+        address: addr,
+        lamports,
+        sol: Number((lamports / 1e9).toFixed(5)),
+      });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : 'Balance fetch failed' });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/rpc/send-tx') {
+    if (!checkSimRateLimit(req, res)) return;
+    try {
+      const body = await readJsonBody(req, 16_384);
+      const signedTxBase64 = typeof body.signedTxBase64 === 'string' ? body.signedTxBase64.trim() : '';
+      if (!signedTxBase64 || signedTxBase64.length > 4096) {
+        sendJson(res, 400, { error: 'Valid signedTxBase64 is required' });
+        return;
+      }
+      const rpcUrl = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
+      const rpcRes = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'sendTransaction',
+          params: [
+            signedTxBase64,
+            {
+              encoding: 'base64',
+              skipPreflight: false,
+              preflightCommitment: 'processed',
+              maxRetries: 3,
+            },
+          ],
+        }),
+      });
+      const json = (await rpcRes.json()) as {
+        result?: string;
+        error?: { code?: number; message?: string; data?: { logs?: string[] } };
+      };
+      if (!rpcRes.ok || json.error || !json.result) {
+        const msg = json.error?.message ?? 'RPC sendTransaction failed';
+        sendJson(res, 400, { error: msg, logs: json.error?.data?.logs ?? [] });
+        return;
+      }
+      sendJson(res, 200, { signature: json.result });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : 'Broadcast failed' });
+    }
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/tx-status') {
+    const sig = (url.searchParams.get('sig') ?? '').trim();
+    if (!sig || sig.length < 40 || sig.length > 120) {
+      sendJson(res, 400, { error: 'Invalid transaction signature' });
+      return;
+    }
+    try {
+      const rpcUrl = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
+      const rpcRes = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getSignatureStatuses',
+          params: [[sig], { searchTransactionHistory: false }],
+        }),
+      });
+      const json = (await rpcRes.json()) as {
+        result?: {
+          value?: Array<{ confirmationStatus?: string | null; err?: unknown } | null>;
+        };
+      };
+      const st = json.result?.value?.[0] ?? null;
+      sendJson(res, 200, {
+        signature: sig,
+        found: Boolean(st),
+        confirmationStatus: st?.confirmationStatus ?? null,
+        confirmed: st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized',
+        err: st?.err ?? null,
+      });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : 'Status check failed' });
     }
     return;
   }
