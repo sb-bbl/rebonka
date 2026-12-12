@@ -544,6 +544,19 @@
     .row-action.selected-btn {
       background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.45); color: var(--sage);
     }
+    .row-arrow {
+      width: 30px; height: 30px; padding: 0; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; border: 1px solid transparent;
+      color: var(--dim); cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.14s;
+    }
+    tbody tr:hover .row-arrow, .row-arrow:hover {
+      background: rgba(103, 179, 119, 0.1);
+      border-color: rgba(103, 179, 119, 0.28);
+      color: var(--sage);
+      transform: translateX(2px);
+    }
 
     /* ==================== SLIDE-OVER INSPECTOR DRAWER ==================== */
     .drawer-backdrop {
@@ -1669,7 +1682,7 @@
                 <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Seller-side counterparty liquidity across Solana DEX pools via CoinGecko include_composition=true.">ⓘ</span></th>
                 <th class="right" data-sort="exitCoveragePct">Exit Coverage <span class="info-i" data-tip="Seller-side Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Thin; ≥25% = Healthy.">ⓘ</span></th>
                 <th class="right" data-sort="netLoopApyAtMaxLtvPct">Max Loop APY <span class="info-i" data-tip="Estimated net loop APY at max Kamino LTV using live collateral yield and best borrow rate (base yield shown below).">ⓘ</span></th>
-                <th class="right">Action</th>
+                <th class="right" style="width:48px;"></th>
               </tr>
             </thead>
             <tbody id="marketTableBody"></tbody>
@@ -2555,9 +2568,9 @@
               <div class="apy-main ${loopApyCls}">${loopApyStr}</div>
               ${baseApyStr || levStr ? `<div class="apy-sub">${[baseApyStr, levStr].filter(Boolean).join(' · ')}</div>` : ''}
             </td>
-            <td class="right">
-              <button type="button" class="row-action ${isReady ? 'is-ready' : ''} ${isSel ? 'selected-btn' : ''}" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">
-                ${isSel ? '✓ Open' : isReady ? 'Loop →' : 'Inspect →'}
+            <td class="right" style="width:48px;">
+              <button type="button" class="row-arrow" aria-label="Open ${esc(r.symbol)}" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
               </button>
             </td>
           </tr>
