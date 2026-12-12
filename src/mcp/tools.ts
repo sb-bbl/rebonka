@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { SolanaRpcClient } from '../clients/solana-rpc.js';
+import { summarizeCardReason } from '../engine/reason.js';
 import { simulateKaminoPreflightTx } from '../engine/simulate.js';
 import { FeasibilityCard, GateFinding } from '../engine/types.js';
 import { VerdictChange } from '../engine/watch.js';
@@ -154,6 +155,21 @@ function findingView(f: GateFinding) {
   return { code: f.code, severity: f.severity, message: f.message, whatWouldResolve: f.whatWouldResolve ?? null };
 }
 
+function resolveRowReason(ctx: ToolContext, row: LeaderboardRow): string | null {
+  if (row.primaryReason) return row.primaryReason;
+  const cardsDir = path.join(ctx.outDir, 'cards');
+  if (!fs.existsSync(cardsDir)) return null;
+  const safeName = row.cardId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const candidate = path.resolve(cardsDir, `${safeName}.json`);
+  if (!candidate.startsWith(path.resolve(cardsDir)) || !fs.existsSync(candidate)) return null;
+  try {
+    const card = readJson<FeasibilityCard>(candidate);
+    return summarizeCardReason(card).primaryReason;
+  } catch {
+    return null;
+  }
+}
+
 export function listMarkets(ctx: ToolContext, args: Record<string, unknown>) {
   const lb = loadLeaderboard(ctx);
   const routing = typeof args.routing === 'string' ? args.routing.toUpperCase() : '';
@@ -183,7 +199,7 @@ export function listMarkets(ctx: ToolContext, args: Record<string, unknown>) {
       exitCoveragePct: r.exitCoveragePct,
       freeBorrowUsd: r.totalBorrowAvailableUsd ?? null,
       stale: r.isStale ?? false,
-      reason: r.primaryReason ?? null,
+      reason: resolveRowReason(ctx, r),
     })),
   };
 }

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { handleMcpHttpRequest } from './http.js';
 import { handleMessage } from './server.js';
 import { getCard, listMarkets, preflight, recentChanges, ToolContext, ToolInputError, TOOLS } from './tools.js';
 
@@ -74,10 +76,11 @@ function makeContext(): ToolContext {
 test('rebonka MCP tools', async (t) => {
   const ctx = makeContext();
 
-  await t.test('list_markets filters by verdict and by symbol', () => {
+  await t.test('list_markets filters by verdict and by symbol and populates reason', () => {
     const blocked = listMarkets(ctx, { routing: 'blocked' });
     assert.equal(blocked.matched, 2);
     assert.deepEqual(blocked.markets.map((m) => m.cardId).sort(), ['ONyc_47tfyE', 'PST_52FSGe']);
+    assert.ok(blocked.markets.every((m) => typeof m.reason === 'string' && m.reason.length > 0));
     assert.equal(listMarkets(ctx, { symbol: 'pst' }).matched, 2);
     assert.equal(listMarkets(ctx, { limit: 1 }).returned, 1);
     assert.throws(() => listMarkets(ctx, { routing: 'SAFE' }), ToolInputError);
@@ -139,5 +142,71 @@ test('rebonka MCP tools', async (t) => {
 
     const unknown = await handleMessage(ctx, { id: 5, method: 'resources/list' });
     assert.equal((unknown?.error as { code: number }).code, -32601);
+  });
+
+  await t.test('HTTP Streamable transport: SSE 405, CORS, DELETE 405, batches and invalid requests', async () => {
+    const srv = http.createServer((req, res) => {
+      void handleMcpHttpRequest(req, res, { ctx });
+    });
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const addr = srv.address();
+    assert.ok(addr && typeof addr === 'object');
+    const url = `http://127.0.0.1:${addr.port}/mcp`;
+
+    try {
+      const opt = await fetch(url, { method: 'OPTIONS' });
+      assert.equal(opt.status, 204);
+      assert.match(opt.headers.get('access-control-allow-headers') ?? '', /mcp-protocol-version/i);
+
+      const getJson = await fetch(url, { method: 'GET' });
+      assert.equal(getJson.status, 200);
+      assert.match(getJson.headers.get('content-type') ?? '', /application\/json/);
+
+      const getSse = await fetch(url, { method: 'GET', headers: { accept: 'text/event-stream' } });
+      assert.equal(getSse.status, 405);
+
+      const del = await fetch(url, { method: 'DELETE' });
+      assert.equal(del.status, 405);
+
+      const batch = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify([
+          { jsonrpc: '2.0', id: 1, method: 'ping' },
+          { jsonrpc: '2.0', method: 'notifications/initialized' },
+          { jsonrpc: '2.0', id: 2, method: 'ping' },
+        ]),
+      });
+      assert.equal(batch.status, 200);
+      const batchJson = (await batch.json()) as Array<{ id: number; result: Record<string, unknown> }>;
+      assert.equal(batchJson.length, 2);
+      assert.deepEqual(batchJson.map((r) => r.id), [1, 2]);
+
+      const emptyBatch = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '[]',
+      });
+      assert.equal(emptyBatch.status, 400);
+      assert.equal(((await emptyBatch.json()) as { error: { code: number } }).error.code, -32600);
+
+      const missingMethod = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assert.equal(missingMethod.status, 400);
+      assert.equal(((await missingMethod.json()) as { error: { code: number } }).error.code, -32600);
+
+      const badJson = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{bad',
+      });
+      assert.equal(badJson.status, 400);
+      assert.equal(((await badJson.json()) as { error: { code: number } }).error.code, -32700);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
   });
 });
