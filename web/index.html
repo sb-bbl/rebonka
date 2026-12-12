@@ -1336,6 +1336,23 @@
        than the build button above it. */
     .sim-onchain-btn:not(.is-blocked) { background: transparent; border-color: var(--border-strong); color: var(--muted); }
     .sim-onchain-btn:not(.is-blocked):hover:not(:disabled) { background: rgba(103, 179, 119, 0.1); color: #d6f0db; }
+
+    /* Mobile-only sticky jump bar on market detail so Simulate Position is 1 tap away */
+    .mobile-sim-bar {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .mobile-sim-bar {
+        position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 90;
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 10px 14px; border-radius: 13px;
+        background: rgba(18, 22, 19, 0.96); backdrop-filter: blur(10px);
+        border: 1px solid rgba(226, 236, 228, 0.14);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      }
+      .mobile-sim-bar[hidden] { display: none; }
+      #section-detail { padding-bottom: 64px; }
+    }
   </style>
 </head>
 <body>
@@ -1609,6 +1626,7 @@
         <form class="pos-wallet-form" onsubmit="event.preventDefault(); loadPositions(document.getElementById('posWalletInput').value);">
           <input id="posWalletInput" type="text" placeholder="Paste any Solana wallet address (or connect Phantom)…" />
           <button type="submit" class="row-action">Load</button>
+          <button type="button" class="row-action" onclick="loadExamplePositions()" title="Load a real public mainnet wallet with active Kamino positions">Example</button>
           <button type="button" class="row-action" onclick="loadPositions()" title="Refresh live on-chain positions">↻ Refresh</button>
         </form>
         <div class="pos-filter-pills" id="posFilterPills">
@@ -1692,6 +1710,7 @@
         <div class="detail-main" id="detailMain"></div>
         <aside class="detail-side" id="detailSide"></aside>
       </div>
+      <div class="mobile-sim-bar" id="mobileSimBar" hidden></div>
     </section>
   </main>
 
@@ -1820,6 +1839,17 @@
       if (v === null || v === undefined || !Number.isFinite(v)) return '—';
       if (v === 0) return '$0';
       return (v > 0 ? '+$' : '−$') + Math.round(Math.abs(v)).toLocaleString('en-US');
+    }
+    function fmtRelativeAge(iso) {
+      if (!iso) return '';
+      const ms = Date.now() - new Date(iso).getTime();
+      if (!Number.isFinite(ms) || ms < 0) return 'just now';
+      const mins = Math.floor(ms / 60000);
+      if (mins < 2) return 'just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 48) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
     }
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -2123,6 +2153,9 @@
       document.getElementById('stdDdCount').textContent = selectedStds.size === 2 ? 'All' : String(selectedStds.size);
 
       const chips = [`<span class="chip"><span class="mono">${visibleCount}</span> of ${totalCount} Kamino markets</span>`];
+      if (lbData?.generatedAt) {
+        chips.push(`<span class="chip dim" data-tip="Full Kamino scan timestamp. Opening an individual market runs a live probe for that card.">Scan <span class="mono">${esc(fmtRelativeAge(lbData.generatedAt))}</span></span>`);
+      }
       if (selectedStatuses.size < 3) {
         for (const s of selectedStatuses) {
           chips.push(`<span class="chip">Status: ${routeLabel(s)}</span>`);
@@ -3222,6 +3255,7 @@
                 <span>${esc(a.metrics.tokenStandard)}</span>
                 <span class="meta-sep">·</span>
                 <span>Max ${maxLev}× loop</span>
+                ${card.generatedAt ? `<span class="meta-sep">·</span><span class="mono dim">Updated ${esc(fmtRelativeAge(card.generatedAt))}</span>` : ''}
                 ${e.metrics.isStale ? `<span class="meta-sep">·</span><span class="c-amber">Stale DEX quote</span>` : ''}
               </div>
             </div>
@@ -3468,6 +3502,19 @@
       renderLoopExec();
       renderOnchainSim();
       renderAssetActivePosition();
+      const mobBar = document.getElementById('mobileSimBar');
+      if (mobBar) {
+        mobBar.hidden = false;
+        mobBar.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <strong style="font-size:13.5px;white-space:nowrap;">${esc(card.asset.symbol)}</strong>
+            ${statusTag(card.routing, routeLabel(card.routing))}
+          </div>
+          <button type="button" class="wallet-btn" style="padding:7px 13px;" onclick="document.getElementById('detailSide')?.scrollIntoView({behavior:'smooth'})">
+            Simulate &amp; Execute ↓
+          </button>
+        `;
+      }
       if (walletState.address && (!positionsState.report || positionsState.wallet !== walletState.address)) {
         loadPositions(walletState.address, { silent: true });
       }
@@ -3578,6 +3625,9 @@
       document.querySelectorAll('#loopAssetPills .loop-asset-pill').forEach((b) => {
         b.classList.toggle('active', b.dataset.asset === loopDepositAsset);
       });
+      // Sync input unit with Pay-with choice so the two controls work as one cohesive flow.
+      const desiredUnit = loopDepositAsset === 'sol' ? 'SOL' : 'USD';
+      if (depositUnit !== desiredUnit) setDepositUnit(desiredUnit);
       if (currentCard && loopExecState.cardId === currentCard.cardId) {
         loopExecState.report = null;
         loopExecState.signatures = [];
@@ -4275,7 +4325,14 @@
     }
 
     // ==================== ACTIVE POSITIONS PAGE & 1-CLICK CLOSE ====================
+    const EXAMPLE_KAMINO_WALLET = 'HKnDA68eAWHQhGhzzEyjPRnHWFM84vtWxpPuz5GfQGa2';
     let positionsState = { wallet: null, loading: false, report: null, error: null, filter: 'all' };
+
+    function loadExamplePositions() {
+      const inp = document.getElementById('posWalletInput');
+      if (inp) inp.value = EXAMPLE_KAMINO_WALLET;
+      loadPositions(EXAMPLE_KAMINO_WALLET);
+    }
     const closePosStates = new Map(); // obligationAddress -> { loading, signing, report, signatures, error, notice }
 
     function getCloseState(oblAddr) {
@@ -4621,18 +4678,22 @@
         listEl.innerHTML = `
           <div class="pos-empty">
             <div style="font-size:15px;font-weight:600;margin-bottom:6px;">Track all your live Kamino positions in one place</div>
-            <div class="muted" style="max-width:480px;margin:0 auto 16px;font-size:13px;">
+            <div class="muted" style="max-width:500px;margin:0 auto 16px;font-size:13px;">
               Connect Phantom / Solflare or paste any Solana wallet address above to inspect active looped (Multiply / Borrow) and unleveraged (1.0×) positions alongside rebonka exit liquidity checks.
             </div>
-            <button type="button" class="wallet-btn" onclick="toggleWalletConnection()">Connect Wallet</button>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="wallet-btn" onclick="toggleWalletConnection()">Connect Wallet</button>
+              <button type="button" class="row-action" style="padding:8px 14px;" onclick="loadExamplePositions()">See a live mainnet example →</button>
+            </div>
           </div>
         `;
         return;
       }
 
       const s = r.summary;
+      const isExampleWallet = r.walletAddress === EXAMPLE_KAMINO_WALLET && walletState.address !== EXAMPLE_KAMINO_WALLET;
       if (metaEl) {
-        metaEl.textContent = `${r.walletAddress.slice(0, 4)}…${r.walletAddress.slice(-4)} · ${r.marketsScanned} Kamino markets scanned`;
+        metaEl.textContent = `${isExampleWallet ? 'Example mainnet wallet · ' : ''}${r.walletAddress.slice(0, 4)}…${r.walletAddress.slice(-4)} · ${r.marketsScanned} Kamino markets scanned`;
       }
 
       kpisEl.innerHTML = `

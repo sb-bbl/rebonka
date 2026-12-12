@@ -259,7 +259,7 @@ export function normalizeKaminoObligation(
   const liqRatio = Number(stats?.liquidationLtv ?? 0);
   const liquidationLtvPct = Number.isFinite(liqRatio) && liqRatio > 0 ? round2(liqRatio * 100) : null;
 
-  const isLooped = LOOPED_TAGS.has(tag) || borrowedUsd > 0.01 || leverage > 1.02;
+  const isLooped = LOOPED_TAGS.has(tag) || leverage > 1.02 || (borrowedUsd > 1 && ltvPct >= 1);
   const priceDropToLiqPct =
     isLooped && liquidationLtvPct && ltvPct > 0
       ? round2(-((1 - ltvPct / liquidationLtvPct) * 100))

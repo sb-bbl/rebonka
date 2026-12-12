@@ -240,3 +240,44 @@ test('normalizeKaminoObligation classifies Multiply position with debt as looped
   assert.equal(pos.netApyPct, 15.75); // (25000*10.5% - 15000*7%) / 10000 = 15.75%
   assert.equal(pos.exitHealth, 'BLOCKED');
 });
+
+test('normalizeKaminoObligation treats 1.0x Vanilla supply with sub-1% dust debt as unleveraged', () => {
+  const card = makeTestCard({
+    cardId: 'PST_MKT',
+    symbol: 'PST',
+    market: 'PST_MARKET',
+    reserve: 'PST_RES',
+    borrowReserve: 'USDC_RES',
+    borrowSymbol: 'USDC',
+    yieldApy: 7.2,
+    borrowApy: 5.0,
+    routing: 'BLOCKED',
+  });
+  const ctx = buildCardLookupContext([card], new Map());
+  const raw: RawKaminoObligation = {
+    obligationAddress: 'OBL_DUST_1',
+    obligationTag: 0,
+    humanTag: 'Vanilla',
+    state: {
+      tag: '0',
+      lendingMarket: 'PST_MARKET',
+      owner: 'OWNER_DUST',
+      deposits: [{ depositReserve: 'PST_RES', depositedAmount: '610000', marketValueSf: '610000' }],
+      borrows: [{ borrowReserve: 'USDC_RES', borrowedAmountSf: '179', marketValueSf: '179' }],
+    },
+    refreshedStats: {
+      userTotalDeposit: '610000',
+      userTotalBorrow: '1.79',
+      netAccountValue: '609998.21',
+      leverage: '1.000003',
+      loanToValue: '0.000003',
+      liquidationLtv: '0.8',
+    },
+  };
+
+  const pos = normalizeKaminoObligation(raw, ctx);
+  assert.ok(pos);
+  assert.equal(pos.positionType, 'unleveraged');
+  assert.equal(pos.leverage, 1);
+  assert.equal(pos.exitHealth, 'BLOCKED');
+});

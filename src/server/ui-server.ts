@@ -194,7 +194,8 @@ function getTokenLogoMap(): Map<string, string> {
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown) {
-  const body = JSON.stringify(payload);
+  // Never expose local server disk paths (receipts[].filePath) over HTTP.
+  const body = JSON.stringify(payload, (key, value) => (key === 'filePath' ? undefined : value));
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
