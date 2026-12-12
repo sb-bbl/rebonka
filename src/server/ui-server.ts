@@ -1,8 +1,10 @@
 import 'dotenv/config';
+import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadThresholds } from '../config/thresholds.js';
 import { ReceiptRecorder } from '../receipts/recorder.js';
 import { CoinGeckoClient } from '../clients/coingecko.js';
@@ -1067,6 +1069,41 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     return;
   }
 
+  if (req.method === 'GET' && pathname === '/api/alerts') {
+    const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') ?? 30) || 30));
+    const onlyWorse = url.searchParams.get('onlyWorse') === 'true' || url.searchParams.get('onlyWorse') === '1';
+    const alertsPath = join(OUT_DIR, 'alerts.jsonl');
+    const items: Array<Record<string, unknown>> = [];
+    if (existsSync(alertsPath)) {
+      const lines = readFileSync(alertsPath, 'utf8').split('\n');
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+          if (!onlyWorse || parsed.worse === true) items.push(parsed);
+        } catch {
+          // ignore malformed line
+        }
+      }
+    }
+    items.reverse();
+    sendJson(res, 200, {
+      attribution: 'Powered by CoinGecko API',
+      watcher: {
+        enabled: WATCH_INTERVAL_MIN > 0 && Boolean(process.env.COINGECKO_API_KEY),
+        intervalMinutes: WATCH_INTERVAL_MIN,
+        running: watchInFlight,
+        lastTriggeredAt: watchLastTriggeredAt,
+        lastFinishedAt: watchLastFinishedAt,
+        lastExitCode: watchLastExitCode,
+      },
+      total: items.length,
+      changes: items.slice(0, limit),
+    });
+    return;
+  }
+
   if (req.method === 'GET' && pathname.startsWith('/api/receipts/')) {
     const receiptId = decodeURIComponent(pathname.slice('/api/receipts/'.length));
     const file = findReceiptFile(receiptId);
@@ -1100,6 +1137,70 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   sendJson(res, 404, { error: 'Not found' });
 }
 
+const WATCH_INTERVAL_MIN = Math.max(0, Number(process.env.WATCH_INTERVAL_MIN ?? 0) || 0);
+let watchInFlight = false;
+let watchLastTriggeredAt: string | null = null;
+let watchLastFinishedAt: string | null = null;
+let watchLastExitCode: number | null = null;
+
+function getLastScanAgeMs(): number {
+  const lbPath = join(OUT_DIR, 'leaderboard.json');
+  if (!existsSync(lbPath)) return Number.POSITIVE_INFINITY;
+  try {
+    const lb = JSON.parse(readFileSync(lbPath, 'utf8')) as { generatedAt?: string };
+    if (!lb.generatedAt) return Number.POSITIVE_INFINITY;
+    const ms = Date.now() - new Date(lb.generatedAt).getTime();
+    return Number.isFinite(ms) ? Math.max(0, ms) : Number.POSITIVE_INFINITY;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
+function triggerBackgroundWatchScan(reason: string): void {
+  if (watchInFlight || !process.env.COINGECKO_API_KEY) return;
+  const selfPath = fileURLToPath(import.meta.url);
+  const ext = extname(selfPath); // .ts under tsx, .js when compiled
+  const watchScript = resolve(dirname(selfPath), '..', 'cli', `watch${ext}`);
+  if (!existsSync(watchScript)) {
+    console.error(`[watcher] script not found: ${watchScript}`);
+    return;
+  }
+  watchInFlight = true;
+  watchLastTriggeredAt = new Date().toISOString();
+  console.log(`[watcher] starting background rescan (${reason})`);
+  const child = spawn(process.execPath, [...process.execArgv, watchScript, '--once'], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: process.env,
+  });
+  child.on('error', (err) => {
+    watchInFlight = false;
+    watchLastFinishedAt = new Date().toISOString();
+    watchLastExitCode = -1;
+    console.error(`[watcher] spawn error: ${err.message}`);
+  });
+  child.on('exit', (code) => {
+    watchInFlight = false;
+    watchLastFinishedAt = new Date().toISOString();
+    watchLastExitCode = code ?? 1;
+    console.log(`[watcher] finished background rescan (exit=${watchLastExitCode})`);
+  });
+}
+
+function startBackgroundWatcher(): void {
+  if (WATCH_INTERVAL_MIN <= 0) return;
+  if (!process.env.COINGECKO_API_KEY) {
+    console.log('[watcher] disabled (COINGECKO_API_KEY not set)');
+    return;
+  }
+  const intervalMs = Math.max(10, WATCH_INTERVAL_MIN) * 60_000;
+  const ageMs = getLastScanAgeMs();
+  console.log(`[watcher] enabled (interval=${Math.max(10, WATCH_INTERVAL_MIN)}m, current scan age=${Math.round(ageMs / 60_000)}m)`);
+  if (ageMs >= intervalMs) {
+    setTimeout(() => triggerBackgroundWatchScan('startup-stale'), 5_000).unref();
+  }
+  setInterval(() => triggerBackgroundWatchScan('scheduled'), intervalMs).unref();
+}
+
 const server = createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
     sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
@@ -1110,4 +1211,5 @@ server.listen(PORT, HOST, () => {
   const authNote =
     process.env.UI_AUTH_USER && process.env.UI_AUTH_PASS ? ' [Basic Auth ENABLED]' : ' [no auth]';
   console.log(`rebonka UI running at http://${HOST}:${PORT}${authNote}`);
+  startBackgroundWatcher();
 });

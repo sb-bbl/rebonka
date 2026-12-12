@@ -15,6 +15,7 @@ primary_region = "ams"
   SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com"
   KAMINO_API_BASE_URL = "https://api.kamino.finance"
   JUPITER_API_BASE_URL = "https://lite-api.jup.ag"
+  WATCH_INTERVAL_MIN = "45"
 
 [http_service]
   internal_port = 8080
