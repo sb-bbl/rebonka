@@ -141,8 +141,23 @@
     .hdr-pill strong { color: var(--text); font-weight: 600; }
     .hdr-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
 
+    /* ==================== AMBIENT LANDING PARTICLE FIELD ==================== */
+    .bg-field {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.58;
+      transition: opacity 0.28s ease;
+    }
+    .bg-field.is-hidden { opacity: 0; }
+
     /* ==================== MAIN CONTAINER ==================== */
     .page {
+      position: relative;
+      z-index: 1;
       max-width: 1380px;
       margin: 0 auto;
       padding: 8px 28px 64px;
@@ -159,7 +174,9 @@
     @media (max-width: 560px) { .macro-strip { grid-template-columns: 1fr; } }
 
     .macro-card {
-      background: linear-gradient(180deg, rgba(25, 31, 27, 0.9) 0%, rgba(19, 23, 20, 0.92) 100%);
+      background: linear-gradient(180deg, rgba(22, 27, 23, 0.82) 0%, rgba(16, 20, 17, 0.86) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid var(--border);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       border-radius: 13px;
@@ -197,7 +214,9 @@
     .feat-card {
       display: grid;
       grid-template-columns: 1fr 1.08fr;
-      background: var(--card);
+      background: rgba(21, 25, 22, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid var(--border);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       border-radius: 14px;
@@ -297,7 +316,9 @@
 
     /* ==================== MAIN TABLE CARD (INSTITUTIONAL SCREENER) ==================== */
     .table-card {
-      background: var(--card);
+      background: rgba(21, 25, 22, 0.86);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid var(--border);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       border-radius: 16px;
@@ -1125,7 +1146,10 @@
     }
     .pos-list { display: flex; flex-direction: column; gap: 14px; }
     .pos-card {
-      background: #141815; border: 1px solid rgba(226, 236, 228, 0.085);
+      background: rgba(20, 24, 21, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(226, 236, 228, 0.085);
       border-radius: 16px; padding: 18px 22px;
     }
     .pos-card.pc-blocked { border-color: rgba(212, 106, 106, 0.42); }
@@ -1388,7 +1412,10 @@
     .section-title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 
     .chains-bar {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      background: rgba(21, 25, 22, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 14px;
       padding: 12px 18px; margin-bottom: 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
     }
@@ -1420,7 +1447,10 @@
     @media (max-width: 820px) { .replay-grid { grid-template-columns: repeat(2, 1fr); } }
 
     .chart-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      background: rgba(21, 25, 22, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 14px;
       padding: 18px 20px; margin-bottom: 16px;
     }
     .chart-hover {
@@ -1497,6 +1527,7 @@
   </style>
 </head>
 <body>
+  <canvas id="bgField" class="bg-field" aria-hidden="true"></canvas>
   <div class="tip-bubble" id="tipBubble"></div>
 
   <!-- FLOATING BACKYARD-STYLE HEADER -->
@@ -1507,7 +1538,7 @@
       <button type="button" class="active" data-section="markets">Markets</button>
       <button type="button" data-section="positions">Positions</button>
       <button type="button" data-section="chains" hidden>Matryoshka</button>
-      <button type="button" data-section="replay">90d Replay</button>
+      <button type="button" data-section="replay">History</button>
       <a href="/docs">Docs</a>
     </nav>
 
@@ -1799,7 +1830,7 @@
     <section id="section-replay" hidden>
       <div class="section-title">
         <div>
-          <h2 id="replayTitle">ONyc · 90-Day Historical Replay</h2>
+          <h2 id="replayTitle">ONyc · 90-Day Liquidity &amp; Rate History</h2>
           <p id="replaySubtitle">Proof that rebonka would have blocked entries during 47% of the quarter despite positive carry.</p>
         </div>
         <span class="mono muted" style="font-size:12px;" id="replayWindow">—</span>
@@ -1857,7 +1888,7 @@
           <span class="muted" id="detailCrumbName" style="font-size:13px;">—</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="row-action" id="detailReplayBtn" style="padding:6px 12px;font-size:12px;">Open 90d Replay →</button>
+          <button type="button" class="row-action" id="detailReplayBtn" style="padding:6px 12px;font-size:12px;">90d History →</button>
         </div>
       </div>
 
@@ -2092,6 +2123,9 @@
       });
       if (sec === 'chains' && !chainsData) loadChains();
       if (sec === 'positions') onOpenPositionsTab();
+      if (typeof window.__setBgFieldActive === 'function') {
+        window.__setBgFieldActive(sec === 'markets' || sec === 'positions' || sec === 'replay');
+      }
       if (sec !== 'detail') {
         const u = new URL(location.href);
         if (u.searchParams.has('market')) {
@@ -2423,7 +2457,7 @@
                 <div class="feat-stat-lbl">TVL${maxLev ? ' · Max Loop' : ''}</div>
                 <div class="feat-tvl">${fmtUsd(r.kaminoCollateralUsd)}${maxLev ? ` · ${maxLev}` : ''}</div>
               </div>
-              <button type="button" class="feat-btn" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Simulate &amp; Loop →</button>
+              <button type="button" class="feat-btn" style="white-space:nowrap;" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Simulate →</button>
             </div>
           </div>
         `;
@@ -4535,7 +4569,7 @@
       const a = replayData.asset;
       const borSym = a.borrowSymbol || 'USDC';
 
-      document.getElementById('replayTitle').textContent = `${a.symbol} · 90-Day Historical Replay`;
+      document.getElementById('replayTitle').textContent = `${a.symbol} · 90-Day Liquidity & Rate History`;
       document.getElementById('replayWindow').textContent = `${replayData.windowStart || '—'} → ${replayData.windowEnd || '—'} (${replayData.daysReplayed}d)`;
       document.getElementById('replayChartTitle').innerHTML =
         `Free ${esc(borSym)} Available to Borrow · ${esc(a.kaminoMarketName)} <span class="info-i" data-tip="Red shaded bands show days where free borrow liquidity dropped below $100K. Amber dots mark days with CoinGecko pool OHLCV wicks ≤ −2%.">ⓘ</span>`;
@@ -5149,6 +5183,98 @@
     }
     function closeModal() { document.getElementById('receiptModal').classList.remove('open'); }
     document.getElementById('receiptModal').addEventListener('click', (e) => { if (e.target.id === 'receiptModal') closeModal(); });
+
+    // ==================== AMBIENT LANDING PARTICLE FIELD (MARKETS, POSITIONS, HISTORY) ====================
+    (function initBgField() {
+      const cv = document.getElementById('bgField');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let W = 0, H = 0, wallX = 0, gapY = 0, gapH = 0, dots = [], raf = 0, active = true;
+      const rnd = (a, b) => a + Math.random() * (b - a);
+
+      function spawn(d, anywhere) {
+        d.x = anywhere ? rnd(0, wallX - 6) : rnd(-40, -4);
+        d.y = rnd(H * 0.04, H * 0.96);
+        d.vx = rnd(0.22, 0.78);
+        d.r = rnd(0.8, 1.9);
+        d.a = rnd(0.22, 0.72);
+        d.state = 0; // 0 drifting · 1 held at wall · 2 through exit slit
+        d.hold = 0;
+        d.aim = Math.random() < 0.09 ? gapY + rnd(0.15, 0.85) * gapH : null;
+      }
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        cv.width = W * dpr;
+        cv.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const narrow = W < 760;
+        wallX = W * (narrow ? 0.82 : 0.72);
+        gapH = Math.max(28, H * 0.06);
+        gapY = H * (narrow ? 0.34 : 0.45) - gapH / 2;
+        const n = Math.round(Math.min(540, (W * H) / 2400));
+        dots = Array.from({ length: n }, () => { const d = {}; spawn(d, true); return d; });
+        if (reduced) { for (let i = 0; i < 320; i++) step(); draw(); }
+      }
+      function step() {
+        for (const d of dots) {
+          if (d.state === 0) {
+            d.x += d.vx;
+            if (d.aim !== null) d.y += (d.aim - d.y) * 0.012 * (d.x / wallX);
+            if (d.x >= wallX - 3) {
+              if (d.y > gapY && d.y < gapY + gapH) { d.state = 2; d.vx = rnd(1.5, 2.9); }
+              else { d.state = 1; d.x = wallX - 3 - rnd(0, 26); d.hold = rnd(240, 900); }
+            }
+          } else if (d.state === 1) {
+            d.hold -= 1;
+            d.y += Math.sin((d.hold + d.x) * 0.05) * 0.12;
+            if (d.hold < 60) d.a *= 0.97;
+            if (d.hold <= 0) spawn(d, false);
+          } else {
+            d.x += d.vx;
+            d.y += (gapY + gapH / 2 - d.y) * -0.004;
+            if (d.x > W + 10) spawn(d, false);
+          }
+        }
+      }
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(226,236,228,0.12)';
+        ctx.fillRect(wallX, 0, 1, gapY);
+        ctx.fillRect(wallX, gapY + gapH, 1, H - gapY - gapH);
+        ctx.fillStyle = '#67b377';
+        ctx.fillRect(wallX - 5, gapY, 11, 1);
+        ctx.fillRect(wallX - 5, gapY + gapH, 11, 1);
+        for (const d of dots) {
+          ctx.globalAlpha = d.state === 2 ? 0.9 : d.a * (d.state === 1 ? 0.72 : 0.5);
+          ctx.fillStyle = d.state === 2 ? '#67b377' : '#eef1ec';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.state === 2 ? d.r + 0.4 : d.r, 0, 6.2832);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      function loop() {
+        if (!active || document.hidden) { raf = 0; return; }
+        step();
+        draw();
+        raf = requestAnimationFrame(loop);
+      }
+      window.__setBgFieldActive = (on) => {
+        active = Boolean(on);
+        cv.classList.toggle('is-hidden', !active);
+        if (active && !reduced && !raf && !document.hidden) loop();
+        if (!active && raf) { cancelAnimationFrame(raf); raf = 0; }
+      };
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && active && !reduced && !raf) loop();
+      });
+      window.addEventListener('resize', resize);
+      resize();
+      if (!reduced) loop();
+    })();
 
     init().catch((err) => {
       document.body.innerHTML = `<pre style="padding:24px;color:#d46a6a">Failed to load UI: ${err.message}</pre>`;
