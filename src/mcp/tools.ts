@@ -3,6 +3,7 @@ import path from 'node:path';
 import { SolanaRpcClient } from '../clients/solana-rpc.js';
 import { simulateKaminoPreflightTx } from '../engine/simulate.js';
 import { FeasibilityCard, GateFinding } from '../engine/types.js';
+import { VerdictChange } from '../engine/watch.js';
 import { ReceiptRecorder } from '../receipts/recorder.js';
 
 /** Where the scan output lives and how to reach Solana. Injected so the tools can be tested. */
@@ -68,6 +69,20 @@ export const TOOLS: ToolDefinition[] = [
         borrowReserve: { type: 'string', description: 'Address of the reserve to borrow from. Default: the one with most free liquidity.' },
       },
       required: ['depositUsd'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'recent_changes',
+    description:
+      'List the reserves whose verdict changed between scans, newest first, as recorded by the rebonka watcher. ' +
+      'Use it to learn that a market became BLOCKED, or stopped being blocked, since the last time you looked. Read only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum changes to return. Default 20.' },
+        onlyWorse: { type: 'boolean', description: 'Keep only moves to a stricter verdict.' },
+      },
       additionalProperties: false,
     },
   },
@@ -248,6 +263,27 @@ export async function preflight(ctx: ToolContext, args: Record<string, unknown>)
   };
 }
 
+export function recentChanges(ctx: ToolContext, args: Record<string, unknown>) {
+  const file = path.join(ctx.outDir, 'alerts.jsonl');
+  const limitRaw = Number(args.limit ?? 20);
+  const limit = Number.isFinite(limitRaw) ? Math.min(200, Math.max(1, Math.floor(limitRaw))) : 20;
+  const onlyWorse = args.onlyWorse === true;
+  if (!fs.existsSync(file)) {
+    return { watcherHasRun: false, returned: 0, changes: [], note: 'No change recorded yet. Start the watcher with "pnpm watch".' };
+  }
+  const all: VerdictChange[] = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      all.push(JSON.parse(line) as VerdictChange);
+    } catch {
+      // a partly written line is skipped
+    }
+  }
+  const kept = all.filter((c) => !onlyWorse || c.worse).reverse().slice(0, limit);
+  return { watcherHasRun: true, recorded: all.length, returned: kept.length, changes: kept };
+}
+
 export async function callTool(ctx: ToolContext, name: string, args: Record<string, unknown>): Promise<unknown> {
   switch (name) {
     case 'list_markets':
@@ -256,6 +292,8 @@ export async function callTool(ctx: ToolContext, name: string, args: Record<stri
       return getCard(ctx, args);
     case 'preflight':
       return preflight(ctx, args);
+    case 'recent_changes':
+      return recentChanges(ctx, args);
     default:
       throw new ToolInputError(`Unknown tool "${name}".`);
   }
