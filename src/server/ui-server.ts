@@ -16,6 +16,8 @@ import { simulateKaminoPreflightTx } from '../engine/simulate.js';
 import { buildKaminoClosePositionTransaction, buildKaminoLoopTransaction } from '../engine/loop.js';
 import { fetchWalletKaminoPositions } from '../engine/positions.js';
 import { FeasibilityCard } from '../engine/types.js';
+import { handleMessage } from '../mcp/server.js';
+import { TOOLS } from '../mcp/tools.js';
 
 const ROOT = process.cwd();
 const OUT_DIR = join(ROOT, 'out');
@@ -402,6 +404,80 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     }
     sendHtml(res, readFileSync(pagePath, 'utf8'));
     return;
+  }
+
+  if (pathname === '/mcp') {
+    const corsHeaders = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type, accept, mcp-session-id',
+      'cache-control': 'no-store',
+    };
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, corsHeaders);
+      res.end();
+      return;
+    }
+    if (req.method === 'GET') {
+      res.writeHead(200, { ...corsHeaders, 'content-type': 'application/json; charset=utf-8' });
+      res.end(
+        JSON.stringify({
+          name: 'rebonka',
+          version: '0.1.0',
+          transport: 'streamable-http',
+          protocol: 'JSON-RPC 2.0 (Model Context Protocol)',
+          docs: '/docs#mcp',
+          attribution: 'Powered by CoinGecko API',
+          tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+        }),
+      );
+      return;
+    }
+    if (req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 32_768);
+        const method = typeof body.method === 'string' ? body.method : '';
+        const params =
+          body.params && typeof body.params === 'object' ? (body.params as Record<string, unknown>) : undefined;
+        // Apply simulation rate limit only when calling preflight (which hits Solana mainnet RPC)
+        if (method === 'tools/call' && params?.name === 'preflight') {
+          if (!checkSimRateLimit(req, res)) return;
+        }
+        const ctx = {
+          outDir: OUT_DIR,
+          receiptsDir: RECEIPTS_DIR,
+          rpcUrl: process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com',
+        };
+        const reply = await handleMessage(ctx, {
+          jsonrpc: typeof body.jsonrpc === 'string' ? body.jsonrpc : '2.0',
+          id:
+            typeof body.id === 'string' || typeof body.id === 'number' || body.id === null
+              ? body.id
+              : undefined,
+          method,
+          params,
+        });
+        if (!reply) {
+          res.writeHead(202, corsHeaders);
+          res.end();
+          return;
+        }
+        res.writeHead(200, { ...corsHeaders, 'content-type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({ jsonrpc: '2.0', ...reply }, (k, v) => (k === 'filePath' ? undefined : v)),
+        );
+      } catch (err) {
+        res.writeHead(400, { ...corsHeaders, 'content-type': 'application/json; charset=utf-8' });
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32700, message: err instanceof Error ? err.message : 'Invalid JSON-RPC request' },
+          }),
+        );
+      }
+      return;
+    }
   }
 
   if (req.method === 'GET' && pathname === '/api/leaderboard') {

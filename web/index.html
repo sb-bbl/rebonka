@@ -160,7 +160,76 @@
       z-index: 1;
       max-width: 1380px;
       margin: 0 auto;
-      padding: 8px 28px 64px;
+      padding: 8px 28px 96px;
+    }
+
+    /* ==================== PINNED BOTTOM MCP FLOATING DOCK ==================== */
+    .mcp-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px 8px 15px;
+      border-radius: 999px;
+      background: rgba(16, 20, 17, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(103, 179, 119, 0.3);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+    }
+    .mcp-dock-dot {
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+      background: var(--sage);
+      box-shadow: 0 0 10px rgba(103, 179, 119, 0.85);
+    }
+    .mcp-dock-badge {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(103, 179, 119, 0.14); color: var(--sage);
+      border: 1px solid rgba(103, 179, 119, 0.28);
+      flex-shrink: 0;
+    }
+    .mcp-dock-text {
+      font-size: 12.5px; color: var(--text); font-weight: 500;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .mcp-dock-copy {
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(103, 179, 119, 0.14);
+      border: 1px solid rgba(103, 179, 119, 0.32);
+      color: var(--sage); font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; flex-shrink: 0;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+    .mcp-dock-copy:hover {
+      background: var(--sage); color: #0c0e0d; border-color: var(--sage);
+    }
+    .mcp-dock-link {
+      padding: 5px 11px; border-radius: 999px;
+      background: var(--card-tint); border: 1px solid var(--border);
+      color: var(--text); font-size: 11.5px; font-weight: 500;
+      text-decoration: none; flex-shrink: 0;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .mcp-dock-link:hover {
+      background: var(--card-hover); border-color: var(--border-strong); text-decoration: none;
+    }
+    .mcp-dock-close {
+      width: 24px; height: 24px; border-radius: 50%; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; border: 0; color: var(--dim);
+      font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0;
+    }
+    .mcp-dock-close:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    @media (max-width: 680px) {
+      .mcp-dock { bottom: 12px; gap: 7px; padding: 7px 8px 7px 12px; }
+      .mcp-dock-text { display: none; }
     }
 
     /* ==================== MACRO PROTOCOL OVERVIEW STRIP (INSTITUTIONAL) ==================== */
@@ -1900,6 +1969,16 @@
     </section>
   </main>
 
+  <!-- PINNED BOTTOM FLOATING MCP DOCK (MARKETS, POSITIONS, HISTORY) -->
+  <div class="mcp-dock" id="mcpDock" role="region" aria-label="Connect rebonka MCP server">
+    <span class="mcp-dock-dot" aria-hidden="true"></span>
+    <span class="mcp-dock-badge">MCP</span>
+    <span class="mcp-dock-text">Use rebonka in your AI agent</span>
+    <button type="button" class="mcp-dock-copy" id="mcpDockCopyBtn" onclick="copyMcpUrl()">Copy URL</button>
+    <a class="mcp-dock-link" href="/docs#mcp">Docs →</a>
+    <button type="button" class="mcp-dock-close" aria-label="Dismiss MCP bar" onclick="dismissMcpDock()">×</button>
+  </div>
+
   <!-- SLIDE-OVER CARD & CALCULATOR DRAWER -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
   <aside class="drawer" id="drawer">
@@ -2123,8 +2202,13 @@
       });
       if (sec === 'chains' && !chainsData) loadChains();
       if (sec === 'positions') onOpenPositionsTab();
+      const showAmbient = sec === 'markets' || sec === 'positions' || sec === 'replay';
       if (typeof window.__setBgFieldActive === 'function') {
-        window.__setBgFieldActive(sec === 'markets' || sec === 'positions' || sec === 'replay');
+        window.__setBgFieldActive(showAmbient);
+      }
+      const dock = document.getElementById('mcpDock');
+      if (dock) {
+        dock.hidden = !showAmbient || mcpDockDismissed;
       }
       if (sec !== 'detail') {
         const u = new URL(location.href);
@@ -5275,6 +5359,31 @@
       resize();
       if (!reduced) loop();
     })();
+
+    let mcpDockDismissed = false;
+    function dismissMcpDock() {
+      mcpDockDismissed = true;
+      const dock = document.getElementById('mcpDock');
+      if (dock) dock.hidden = true;
+    }
+    async function copyMcpUrl() {
+      const url = `${location.origin}/mcp`;
+      const btn = document.getElementById('mcpDockCopyBtn');
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      if (btn) {
+        btn.textContent = '✓ Copied';
+        setTimeout(() => { btn.textContent = 'Copy URL'; }, 1800);
+      }
+    }
 
     init().catch((err) => {
       document.body.innerHTML = `<pre style="padding:24px;color:#d46a6a">Failed to load UI: ${err.message}</pre>`;

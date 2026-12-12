@@ -85,6 +85,7 @@
         <a href="#receipts">Receipts</a>
         <a href="#coingecko">CoinGecko</a>
         <a href="#solana">Solana</a>
+        <a href="#mcp" style="color: var(--accent);">MCP</a>
         <a href="#run">Run it</a>
       </nav>
       <a class="cta" href="/app">Open the scanner</a>
@@ -189,15 +190,59 @@
     </div>
   </div></section>
 
+  <section class="row" id="mcp"><div class="row-in">
+    <h2>MCP for AI Agents</h2>
+    <div>
+      <p><b>rebonka exposes a read-only Model Context Protocol (MCP) server</b> so any autonomous AI agent (Claude, Cursor, Windsurf, or a custom trading loop) can check exit feasibility and run a 0-SOL mainnet preflight before building a Kamino transaction.</p>
+      <p>None of the tools hold private keys, sign transactions, or force past a <span class="b mono">BLOCKED</span> verdict. Every answer carries deterministic figures, receipt references, and <span class="mono">whatWouldResolve</span> notes.</p>
+
+      <div class="tbl-wrap" style="margin-bottom: var(--s5);"><table>
+        <tr><th>Tool</th><th>Arguments</th><th>What it returns</th></tr>
+        <tr><td class="mono">list_markets</td><td class="mono">routing?, symbol?, limit?</td><td>All scanned Kamino collateral reserves with verdict, collateral TVL, seller-side exit pools, exit coverage, and free borrow liquidity.</td></tr>
+        <tr><td class="mono">get_card</td><td class="mono">cardId | symbol</td><td>Full 3-gate feasibility card (Access, Entry, Exit), every finding, <code>whatWouldResolve</code>, and deterministic <code>cardHash</code>.</td></tr>
+        <tr><td class="mono">preflight</td><td class="mono">cardId | symbol, depositUsd, leverage?, borrowReserve?</td><td>Computes safe max deposit, net loop APY, and exit cost, then executes a real read-only Solana mainnet <code>simulateTransaction</code> (<code>RefreshReserve</code> + <code>SPL Memo</code>, 0 SOL spent). Refuses <span class="b mono">BLOCKED</span> markets before hitting RPC.</td></tr>
+        <tr><td class="mono">recent_changes</td><td class="mono">limit?, onlyWorse?</td><td>Newest-first verdict transitions recorded by the autonomous watcher (<code>pnpm watch</code>) in <code>out/alerts.jsonl</code>.</td></tr>
+      </table></div>
+
+      <p><b>Option 1 — Hosted HTTP MCP (zero setup)</b></p>
+      <p>Point any HTTP/Streamable-HTTP MCP client directly at the live endpoint:</p>
+<pre style="margin-bottom: var(--s4);">{
+  "mcpServers": {
+    "rebonka": {
+      "url": "https://rebonka-preview.fly.dev/mcp"
+    }
+  }
+}</pre>
+      <p>Quick smoke check from any terminal:</p>
+<pre style="margin-bottom: var(--s5);">curl -s -X POST https://rebonka-preview.fly.dev/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"symbol":"ONyc","depositUsd":100000}}}'</pre>
+
+      <p><b>Option 2 — Local stdio MCP (Claude Desktop / Cursor)</b></p>
+      <p>Clone the repository, run <code>pnpm scan</code> once, and register the zero-dependency stdio server:</p>
+<pre>{
+  "mcpServers": {
+    "rebonka": {
+      "command": "pnpm",
+      "args": ["-s", "mcp"],
+      "cwd": "/path/to/rebonka"
+    }
+  }
+}</pre>
+    </div>
+  </div></section>
+
   <section class="row" id="run"><div class="row-in">
     <h2>Run it</h2>
     <div>
 <pre>pnpm install
 cp .env.example .env        <i># set COINGECKO_API_KEY</i>
 pnpm scan                   <i># all Kamino markets, one sell quote per asset</i>
-pnpm replay                 <i># 90-day replay for ONyc</i>
+pnpm watch                  <i># autonomous watcher (rescans every 30 min, logs flips)</i>
+pnpm -s mcp                 <i># local MCP server over stdio</i>
+pnpm replay                 <i># 90-day history for ONyc</i>
 pnpm simulate -- --symbol syrupUSDC --size 50000   <i># preflight on mainnet, no funds</i>
-pnpm ui                     <i># scanner at http://localhost:3000</i></pre>
+pnpm ui                     <i># scanner + hosted /mcp at http://localhost:3000</i></pre>
     </div>
   </div></section>
 
