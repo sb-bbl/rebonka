@@ -149,14 +149,16 @@ The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them
 | Criterion | Where it is met |
 |---|---|
 | Useful to a real user | A curator sizing a loop gets a verdict per collateral with the reason. See [What it decides](#what-it-decides) |
-| CoinGecko API doing real work | Seven endpoints feed the three gates. Table below, client in [`src/clients/coingecko.ts`](src/clients/coingecko.ts) |
+| CoinGecko API doing real work | Seven endpoints feed the three gates. See [How CoinGecko API is used](#how-coingecko-api-is-used), client in [`src/clients/coingecko.ts`](src/clients/coingecko.ts) |
 | Runs from the README | [Run it locally](#run-it-locally): four commands and one key |
-| Solana integration | Mint accounts over Solana RPC, Kamino Lend reserves, Jupiter routes, Solana pools, `simulateTransaction` on mainnet, and Kamino Multiply transactions signed in the wallet. See [`src/clients/`](src/clients) and [From verdict to transaction](#from-verdict-to-transaction) |
+| Solana integration | Mint accounts over Solana RPC, Kamino Lend reserves, Jupiter routes, Solana pools, `simulateTransaction` on mainnet, and Kamino Multiply transactions signed in the wallet. See [How Solana is used](#how-solana-is-used) and [From verdict to transaction](#from-verdict-to-transaction) |
 | Design and demo | Landing at `/`, scanner at `/app`, docs at `/docs`. See [Try it](#try-it) |
 | Numbers traceable to data | Each card lists the receipts of the calls behind it, with SHA-256 |
 | Attribution | "Powered by CoinGecko API" in the app, the API responses and this file |
 
-### CoinGecko API endpoints in use
+## How CoinGecko API is used
+
+CoinGecko is the source for everything the gates know about a token outside Kamino: who holds it, which pools trade it, how deep the seller side is, when it last traded and how far it has dropped in a day. Client: [`src/clients/coingecko.ts`](src/clients/coingecko.ts).
 
 | Endpoint | Feeds |
 |---|---|
@@ -167,6 +169,17 @@ The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Exit and replay: worst one-day drop over 90 days |
 | `/onchain/simple/networks/solana/token_price/{mints}` | Entry: reference price at full precision |
 | `/simple/price` and `/global` | Market context shown beside the scan |
+
+## How Solana is used
+
+| What | How |
+|---|---|
+| Token state | Mint and freeze authorities and Token-2022 extensions, read from the mint account over Solana RPC (`getMultipleAccounts`) |
+| Lending markets | Kamino Lend reserves on mainnet: limits, free borrow liquidity, utilization, 90 days of history |
+| Exit route | Jupiter quotes for selling the collateral into USDC at $10K, $100K and $1M |
+| Preflight | `simulateTransaction` on mainnet of a Kamino `RefreshReserve` plus a memo carrying the card hash. No signature, no funds |
+| Execution | Kamino Multiply loop, deposit and close transactions, built unsigned and signed in the user's wallet (Phantom, Solflare, Backpack) |
+| Positions | Kamino obligations of a wallet, read live and shown beside the verdict of each market |
 
 ## Architecture
 
