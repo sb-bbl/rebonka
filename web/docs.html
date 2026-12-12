@@ -182,6 +182,9 @@
         <li><b>Solana RPC</b> <code>getMultipleAccounts</code> (jsonParsed): mint and freeze authorities and the live state of Token-2022 extensions, read from the mint account.</li>
         <li><b>Kamino Finance API</b>: all lending markets and reserves, loan-to-value limits, free borrow liquidity, utilization, and 90 days of reserve history for the replay.</li>
         <li><b>Jupiter quote API</b>: an executable sell of the collateral into USDC at the requested size.</li>
+        <li><b>Preflight</b> <code>simulateTransaction</code>: a Kamino <code>RefreshReserve</code> plus a memo with the card id, verdict and hash, run on mainnet with no signature and no funds. A blocked card is refused before it runs.</li>
+        <li><b>Kamino Multiply</b>: for a market that is not blocked, the server builds an unsigned loop transaction (flash loan, Jupiter swap, deposit and borrow). The wallet signs it in the browser; the server holds no keys.</li>
+        <li><b>Positions</b>: the Kamino obligations of a wallet, shown beside the verdict of each market, with a transaction that closes or unwinds them.</li>
       </ul>
     </div>
   </div></section>
@@ -193,6 +196,7 @@
 cp .env.example .env        <i># set COINGECKO_API_KEY</i>
 pnpm scan                   <i># all Kamino markets, one sell quote per asset</i>
 pnpm replay                 <i># 90-day replay for ONyc</i>
+pnpm simulate -- --symbol syrupUSDC --size 50000   <i># preflight on mainnet, no funds</i>
 pnpm ui                     <i># scanner at http://localhost:3000</i></pre>
     </div>
   </div></section>

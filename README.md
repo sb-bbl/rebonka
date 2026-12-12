@@ -19,22 +19,23 @@ Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by Coin
 | | |
 |---|---|
 | Repository | https://github.com/sb-bbl/rebonka |
-| Network | Solana mainnet, read only. rebonka sends no transactions |
+| Network | Solana mainnet. Scans and preflight checks are read only; a loop or a close is sent only after the user signs it in their own wallet |
 | Protocol covered | Kamino Lend: 53 markets, 78 collateral reserves of $100K or more, 65 unique mints |
 | Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
 | Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
-| Tests | [`src/engine/gates.test.ts`](src/engine/gates.test.ts), 12 passing |
+| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, 24 passing |
 | Live app | https://rebonka-preview.fly.dev |
 | Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
 
 ## At a glance
 
-- **What it is.** A scanner that answers one question per Kamino collateral: if you enter at this size, can you get out?
+- **What it is.** A scanner that answers one question per Kamino collateral: if you enter at this size, can you get out? When the answer allows it, the same page builds the position for you to sign.
 - **Who uses it.** A vault curator about to loop a real-world asset and deciding the size. A risk desk that needs to know which collateral could be sold today. An agent that needs a yes or no before it builds a transaction.
 - **What it decides.** One verdict per reserve from three gates, with the finding that caused it and what evidence would change it.
 - **What keeps it honest.** Fixed thresholds, pure functions, unit tests, and missing evidence reported as `UNKNOWN` instead of passing.
 - **How to try it.** Open the live app, or run `pnpm scan` and `pnpm ui` with a CoinGecko API key. Steps are in [Try it](#try-it).
-- **What it does not do.** It holds no funds and sends no transactions. The position and price-shock simulators are arithmetic on live figures.
+- **What it does with the verdict.** It refuses to build a transaction for a blocked market, caps the size at what the exit can absorb, and checks the transaction on mainnet with `simulateTransaction` before anyone signs.
+- **What it does not do.** It holds no funds and no keys. Every transaction is signed in the user's wallet. The position and price-shock simulators are arithmetic on live figures.
 
 ## The problem
 
@@ -148,14 +149,16 @@ The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them
 | Criterion | Where it is met |
 |---|---|
 | Useful to a real user | A curator sizing a loop gets a verdict per collateral with the reason. See [What it decides](#what-it-decides) |
-| CoinGecko API doing real work | Seven endpoints feed the three gates. Table below, client in [`src/clients/coingecko.ts`](src/clients/coingecko.ts) |
+| CoinGecko API doing real work | Seven endpoints feed the three gates. See [How CoinGecko API is used](#how-coingecko-api-is-used), client in [`src/clients/coingecko.ts`](src/clients/coingecko.ts) |
 | Runs from the README | [Run it locally](#run-it-locally): four commands and one key |
-| Solana integration | Mint accounts over Solana RPC, Kamino Lend reserves, Jupiter routes, Solana pools. See [`src/clients/`](src/clients) |
+| Solana integration | Mint accounts over Solana RPC, Kamino Lend reserves, Jupiter routes, Solana pools, `simulateTransaction` on mainnet, and Kamino Multiply transactions signed in the wallet. See [How Solana is used](#how-solana-is-used) and [From verdict to transaction](#from-verdict-to-transaction) |
 | Design and demo | Landing at `/`, scanner at `/app`, docs at `/docs`. See [Try it](#try-it) |
 | Numbers traceable to data | Each card lists the receipts of the calls behind it, with SHA-256 |
 | Attribution | "Powered by CoinGecko API" in the app, the API responses and this file |
 
-### CoinGecko API endpoints in use
+## How CoinGecko API is used
+
+CoinGecko is the source for everything the gates know about a token outside Kamino: who holds it, which pools trade it, how deep the seller side is, when it last traded and how far it has dropped in a day. Client: [`src/clients/coingecko.ts`](src/clients/coingecko.ts).
 
 | Endpoint | Feeds |
 |---|---|
@@ -166,6 +169,17 @@ The scan of 10 Dec 2026 stored 634 receipts. The `ONyc` card links to 20 of them
 | `/onchain/networks/solana/pools/{pool}/ohlcv/day` | Exit and replay: worst one-day drop over 90 days |
 | `/onchain/simple/networks/solana/token_price/{mints}` | Entry: reference price at full precision |
 | `/simple/price` and `/global` | Market context shown beside the scan |
+
+## How Solana is used
+
+| What | How |
+|---|---|
+| Token state | Mint and freeze authorities and Token-2022 extensions, read from the mint account over Solana RPC (`getMultipleAccounts`) |
+| Lending markets | Kamino Lend reserves on mainnet: limits, free borrow liquidity, utilization, 90 days of history |
+| Exit route | Jupiter quotes for selling the collateral into USDC at $10K, $100K and $1M |
+| Preflight | `simulateTransaction` on mainnet of a Kamino `RefreshReserve` plus a memo carrying the card hash. No signature, no funds |
+| Execution | Kamino Multiply loop, deposit and close transactions, built unsigned and signed in the user's wallet (Phantom, Solflare, Backpack) |
+| Positions | Kamino obligations of a wallet, read live and shown beside the verdict of each market |
 
 ## Architecture
 
@@ -184,18 +198,39 @@ flowchart LR
   OUT --> SRV[Server]
   SRV --> WEB[Pages]
   SRV --> API[JSON API]
+  OUT --> PF[Preflight<br/>simulateTransaction]
+  PF --> TX[Loop builder<br/>unsigned transaction]
+  TX --> W[User wallet<br/>signs]
 ```
 
 | Path | Contents |
 |---|---|
 | [`config/thresholds.json`](config/thresholds.json) | Every threshold of the three gates |
 | [`config/issuer-routes.json`](config/issuer-routes.json) | Issuer redemption notes per asset, maintained by hand |
-| [`src/clients/`](src/clients) | Typed clients: `coingecko`, `kamino`, `jupiter`, `solana-rpc` |
-| [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, and the gate tests |
+| [`src/clients/`](src/clients) | Typed clients: `coingecko`, `kamino`, `jupiter`, `solana-rpc`, and `solana-tx` (instructions for the preflight transaction) |
+| [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, `simulate` (preflight), `loop` (Kamino Multiply builder), `positions`, and the tests |
 | [`src/receipts/`](src/receipts) | Receipt recorder |
-| [`src/cli/`](src/cli) | `scan` and `replay` commands |
+| [`src/cli/`](src/cli) | `scan`, `replay` and `simulate` commands |
 | [`src/server/ui-server.ts`](src/server/ui-server.ts) | HTTP server with no dependencies: pages, JSON API, rate limit |
 | [`web/`](web) | `landing.html`, `index.html` (scanner), `docs.html`. Plain HTML, no build step |
+
+## From verdict to transaction
+
+The verdict decides what the app will build. Three steps, each one stricter than the last.
+
+| Step | What happens | What stops it |
+|---|---|---|
+| 1. Preflight | The server builds a small transaction (Kamino `RefreshReserve` plus a memo with the card id, verdict and card hash) and runs it through `simulateTransaction` on mainnet. No signature, no funds. It returns the slot, the compute units, the programs invoked and the oracle prices read from the logs | A `BLOCKED` card is refused before the simulation runs |
+| 2. Build | For a deposit, leverage and borrow asset, the server builds an unsigned Kamino Multiply transaction: flash loan, Jupiter swap, deposit and borrow in one atomic transaction. Leverage 1.0× builds a plain deposit | `REFUSED_BLOCKED` for a blocked card. `REFUSED_SIZE_CAP` when the deposit is above the safe maximum, unless the user confirms the warning |
+| 3. Sign and send | The wallet (Phantom, Solflare or Backpack) signs in the browser. The server only relays the signed transaction to the RPC and reports its status | Nothing is sent without the wallet's signature |
+
+The **Positions** page reads the Kamino obligations of a wallet, shows each one beside the verdict of its market, and builds the transaction that closes or unwinds it.
+
+<p align="center">
+  <img src="docs/media/loop.png" alt="The syrupUSDC market page, verdict Watch: sell quotes at $10K, $100K and $1M, five borrow reserves, and a position panel with the safe maximum deposit, the button that builds the Kamino loop and the button that simulates on Solana." width="820" />
+</p>
+
+Code: [`src/engine/simulate.ts`](src/engine/simulate.ts), [`src/engine/loop.ts`](src/engine/loop.ts), [`src/engine/positions.ts`](src/engine/positions.ts).
 
 ## Try it
 
@@ -205,13 +240,15 @@ flowchart LR
 4. Open `ONyc`. Its page shows the verdict, every borrow reserve of the market, the three gates with the finding that blocks Entry, and the sell quote for $100K.
 5. On the same page, open **Technical details & SHA-256 receipts** and pick a receipt. It shows the endpoint, the time and the hash of the response.
 6. Open the 90-day replay for `ONyc` to see the days on which Entry was blocked.
+7. Open `syrupUSDC` and press **Simulate on Solana**: the preflight runs on mainnet and returns the slot and the oracle prices. On `ONyc` the preflight is refused, because the market is blocked.
+8. Optional, with a wallet: connect it, build a loop on a market that is not blocked, and review the transaction before signing. **Positions** then lists it with a close button.
 
 <p align="center">
   <img src="docs/media/scanner.png" alt="The scanner: four featured assets and the table of 78 Kamino collateral reserves with verdict, collateral, exit pools and exit coverage." width="820" />
 </p>
 
 <p align="center">
-  <img src="docs/media/market.png" alt="The ONyc market page: blocked, with $150.92M of collateral, $2.02M of exit pools, 1.3% coverage, the five borrow reserves, the three gates, the sell test for $100K and the position simulator." width="820" />
+  <img src="docs/media/market.png" alt="The ONyc market page: blocked. Collateral, free borrow liquidity, exit coverage, sell quotes at three sizes, the borrow reserves of the market, and a position panel where execution is blocked." width="820" />
 </p>
 
 | Screen | Address | What it is for |
@@ -221,7 +258,13 @@ flowchart LR
 | Technical docs | `/docs` | Verdict rule, thresholds, definitions, endpoints, commands |
 | Leaderboard JSON | `/api/leaderboard` | The scan as data |
 | Card JSON | `/api/cards/:cardId` | One card with gates, metrics and receipts |
+| Positions | `/app?tab=positions` | Kamino positions of a wallet beside the verdict of each market |
 | Live refresh | `POST /api/cards/:cardId/deep` | Sell quotes at $10K, $100K and $1M plus 90-day candles for one card |
+| Preflight | `POST /api/cards/:cardId/simulate` | The verdict plus a `simulateTransaction` run on mainnet |
+| Loop transaction | `POST /api/cards/:cardId/loop-tx` | Unsigned Kamino Multiply transaction for a wallet, or a refusal with the reason |
+| Positions JSON | `/api/positions?wallet=...` | Kamino obligations of a wallet |
+| Close transaction | `POST /api/positions/close-tx` | Unsigned transaction that closes or unwinds one position |
+| Send and status | `POST /api/rpc/send-tx`, `/api/tx-status?sig=...` | Relays a transaction the wallet already signed, and reports its status |
 | Replay JSON | `/api/replay?cardId=...` | 90 days of Entry and Exit states for one reserve |
 | Chains JSON | `/api/chains` | Two-step loops that chain two Kamino markets |
 | Receipt JSON | `/api/receipts/:id` | One stored API call |
@@ -234,11 +277,13 @@ flowchart LR
 | 1 | 0:00 | Landing headline | Yield tells you why to enter. This tells you whether you can exit |
 | 2 | 0:15 | Ribbon with totals | 78 collateral reserves on Kamino, 33 blocked today |
 | 3 | 0:30 | How it works, five steps | Four sources, three gates, one verdict. No model writes a number |
-| 4 | 1:00 | Scanner, `nOPAL` row | $15M of collateral, $11.7K to sell into. No route for $100K |
-| 5 | 1:25 | `ONyc` market page | $151M of collateral, $17K free to borrow. Entry is blocked |
-| 6 | 1:50 | `ONyc` 90-day replay | Blocked on 43 of the last 90 days |
-| 7 | 2:15 | A receipt | Every figure points to a stored API response and its hash |
-| 8 | 2:35 | Docs, thresholds table | The rules are one file. Change a threshold and the scan changes |
+| 4 | 0:50 | Scanner, `nOPAL` row | $15M of collateral, $11.7K to sell into. No route for $100K |
+| 5 | 1:10 | `ONyc` market page | $151M of collateral, almost nothing free to borrow. Entry is blocked, and so is execution |
+| 6 | 1:30 | `ONyc` 90-day replay | Blocked on 43 of the last 90 days |
+| 7 | 1:50 | `syrupUSDC`, Simulate on Solana | The preflight runs on mainnet: slot, oracle prices, no funds spent |
+| 8 | 2:10 | `syrupUSDC`, build the loop, then Positions | The size is capped by the exit. The wallet signs, and the position appears beside its verdict |
+| 9 | 2:35 | A receipt | Every figure points to a stored API response and its hash |
+| 10 | 2:45 | Docs, thresholds table | The rules are one file. Change a threshold and the scan changes |
 
 ## Run it locally
 
@@ -253,10 +298,11 @@ pnpm ui                      # serve the app at http://localhost:3000
 
 ```bash
 pnpm typecheck                       # TypeScript, strict
-pnpm test                            # gate tests
+pnpm test                            # gates, preflight, loop builder and positions
 pnpm scan --no-jupiter               # faster scan; Exit reports UNKNOWN without a quote
 pnpm card -- --symbol ONyc           # one asset with quotes at $10K, $100K and $1M
 pnpm replay -- --symbol syrupUSDC    # 90-day replay for one asset
+pnpm simulate -- --symbol syrupUSDC --size 50000 --leverage 3   # preflight on mainnet, no funds
 pnpm build && pnpm start             # compiled server
 ```
 
@@ -266,6 +312,7 @@ pnpm build && pnpm start             # compiled server
 | `COINGECKO_BASE_URL` | Defaults to the Pro API |
 | `SOLANA_RPC_URL` | Defaults to the public mainnet endpoint |
 | `KAMINO_API_BASE_URL`, `JUPITER_API_BASE_URL`, `JUPITER_API_KEY` | Optional overrides |
+| `REBONKA_FEE_WALLET`, `REBONKA_FEE_BPS`, `REBONKA_KAMINO_REFERRER` | Optional integrator fee on loops. Off by default (`0`) |
 | `UI_AUTH_USER`, `UI_AUTH_PASS` | Optional Basic Auth for a private deployment. `/healthz` stays open |
 
 `.env`, `out/` and `receipts/` are ignored by git.
@@ -276,7 +323,8 @@ pnpm build && pnpm start             # compiled server
 |---|---|
 | Every market, reserve, price, pool, holder figure and quote is read live from mainnet sources | Position simulator: profit, safe deposit and break-even borrow rate are formulas on live figures |
 | Mint and freeze authorities and Token-2022 state come from the chain | Price-shock simulator: applies a chosen drop to live loan-to-value figures |
-| Sell quotes are Jupiter's executable routes at the stated size | No swap, deposit or borrow is sent |
+| Sell quotes are Jupiter's executable routes at the stated size | The preflight is a `simulateTransaction` run: it executes on a mainnet node, changes nothing and spends nothing |
+| Loops and closes are real Kamino transactions on mainnet, signed in the user's wallet | Nothing is sent until the wallet signs. rebonka holds no keys and no funds |
 | Seller-side liquidity of the 10 largest pools per asset is exact | Pools beyond the 10 largest are counted at half their total value |
 | The 90-day replay uses Kamino's daily history and CoinGecko daily candles | Issuer redemption notes come from a hand-maintained file and mark Solana redemption as unverified |
 
@@ -296,13 +344,13 @@ Implemented in [`src/engine/math.ts`](src/engine/math.ts); the shock formula run
 ## What comes next
 
 - A watcher that rescans on a schedule and alerts when a reserve changes verdict.
-- A `preflight(asset, size)` tool over MCP, so an agent can ask for the verdict before it builds a transaction.
-- Simulation of a Kamino deposit and borrow with Solana's `simulateTransaction`, with no funds spent.
+- The preflight and the loop builder as tools over MCP, so an agent can ask for the verdict, and for the transaction, before it acts.
+- Simulation of the full loop transaction for the connected wallet, beyond today's reserve refresh.
 - Exact seller-side liquidity for every pool, and reading of transfer-hook programs.
 
 ## Stack
 
-Node.js · TypeScript (strict, ESM) · pnpm · tsx · `node:test` · zod · plain HTML, CSS and canvas for the pages · Fly.io.
+Node.js · TypeScript (strict, ESM) · pnpm · tsx · `node:test` · zod · `@kamino-finance/klend-sdk` · `@solana/kit` · plain HTML, CSS and canvas for the pages · Fly.io.
 
 ## Attribution and disclaimer
 
