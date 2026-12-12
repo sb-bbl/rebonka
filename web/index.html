@@ -82,16 +82,23 @@
 
     /* ==================== BACKYARD FLOATING TOPBAR ==================== */
     header {
-      max-width: 1380px;
-      margin: 0 auto;
-      padding: 18px 28px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(12, 14, 13, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(226, 236, 228, 0.055);
+      max-width: 100%;
+      margin: 0 auto 12px;
+      padding: 13px max(28px, calc((100vw - 1324px) / 2));
       display: grid;
       grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: 16px;
     }
     @media (max-width: 1020px) {
-      header { grid-template-columns: 1fr; justify-items: start; }
+      header { position: static; grid-template-columns: 1fr; justify-items: start; padding: 14px 18px; }
       .top-nav { justify-self: start; }
       .header-right { justify-self: start; flex-wrap: wrap; }
     }
@@ -141,6 +148,42 @@
       padding: 8px 28px 64px;
     }
 
+    /* ==================== MACRO PROTOCOL OVERVIEW STRIP (INSTITUTIONAL) ==================== */
+    .macro-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 980px) { .macro-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .macro-strip { grid-template-columns: 1fr; } }
+
+    .macro-card {
+      background: linear-gradient(180deg, rgba(25, 31, 27, 0.9) 0%, rgba(19, 23, 20, 0.92) 100%);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      border-radius: 13px;
+      padding: 14px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.16s;
+    }
+    .macro-card.is-clickable { cursor: pointer; }
+    .macro-card.is-clickable:hover { border-color: rgba(103, 179, 119, 0.42); }
+    .macro-k {
+      font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--dim);
+    }
+    .macro-v {
+      font-family: var(--mono); font-size: 24px; font-weight: 600;
+      letter-spacing: -0.03em; line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+    .macro-s {
+      font-size: 11.5px; color: var(--muted); font-family: var(--mono);
+    }
+
     /* ==================== FEATURED 4-CARD CAROUSEL (BACKYARD SIGNATURE) ==================== */
     .featured-grid {
       display: grid;
@@ -156,15 +199,21 @@
       grid-template-columns: 1fr 1.08fr;
       background: var(--card);
       border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       border-radius: 14px;
       overflow: hidden;
-      min-height: 176px;
+      min-height: 172px;
       cursor: pointer;
-      transition: border-color 0.16s, transform 0.16s;
+      transition: border-color 0.16s, transform 0.16s, box-shadow 0.16s;
     }
     .feat-card:hover {
-      border-color: var(--border-strong);
-      transform: translateY(-1px);
+      border-color: rgba(103, 179, 119, 0.36);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px rgba(0, 0, 0, 0.34);
+      transform: translateY(-2px);
+    }
+    .feat-rank {
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      color: var(--sage); opacity: 0.85;
     }
 
     .feat-left {
@@ -196,9 +245,10 @@
       display: inline-flex; align-items: center; gap: 6px;
       padding: 3px 9px; border-radius: 999px;
       background: rgba(12, 14, 13, 0.65); border: 1px solid var(--border);
-      font-size: 11px; color: var(--muted); width: max-content; max-width: 100%;
+      font-size: 11px; color: var(--muted); min-width: 0; max-width: 100%;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .proto-pill > span { overflow: hidden; text-overflow: ellipsis; }
     .proto-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
     .feat-title {
       font-family: var(--serif);
@@ -231,20 +281,25 @@
       width: 100%;
       padding: 7px 10px;
       border-radius: 8px;
-      background: var(--card-tint);
-      border: 1px solid var(--border);
-      color: var(--text);
+      background: rgba(103, 179, 119, 0.08);
+      border: 1px solid rgba(103, 179, 119, 0.24);
+      color: var(--sage);
       font-size: 12px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
-      transition: background 0.14s, border-color 0.14s;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
     }
-    .feat-btn:hover { background: var(--card-hover); border-color: var(--border-strong); }
+    .feat-card:hover .feat-btn, .feat-btn:hover {
+      background: rgba(103, 179, 119, 0.16);
+      border-color: rgba(103, 179, 119, 0.45);
+      color: #eef5ef;
+    }
 
-    /* ==================== MAIN TABLE CARD (BACKYARD STYLE — ALL MARKETS + FILTERS) ==================== */
+    /* ==================== MAIN TABLE CARD (INSTITUTIONAL SCREENER) ==================== */
     .table-card {
       background: var(--card);
       border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       border-radius: 16px;
       overflow: visible;
     }
@@ -254,8 +309,53 @@
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
+    .table-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .status-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(10, 12, 11, 0.72);
+      border: 1px solid var(--border);
+    }
+    .status-seg-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+    .status-seg-btn:hover { color: var(--text); }
+    .status-seg-btn.active {
+      background: var(--card-tint);
+      border-color: var(--border-strong);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .status-seg-btn .seg-cnt {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--dim);
+    }
+    .status-seg-btn.active .seg-cnt { color: var(--sage); }
+    .status-seg-btn.seg-blocked.active .seg-cnt { color: var(--red); }
+    .status-seg-btn.seg-watch.active .seg-cnt { color: var(--purple); }
 
     .active-chips {
       display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
@@ -352,22 +452,41 @@
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
     th {
-      padding: 11px 20px;
-      font-size: 11.5px; font-weight: 500; color: var(--dim);
+      padding: 12px 18px;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.055em;
+      color: var(--dim);
       text-align: left; border-bottom: 1px solid var(--border);
+      background: rgba(18, 22, 19, 0.72);
       cursor: pointer; user-select: none; white-space: nowrap;
+      transition: color 0.14s;
     }
     th:hover { color: var(--muted); }
+    th.sort-active { color: var(--text); }
+    th .sort-arr { margin-left: 4px; font-size: 10px; color: var(--sage); }
     th.right, td.right { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
     td {
-      padding: 13px 20px;
-      border-bottom: 1px solid rgba(226, 236, 228, 0.055);
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(226, 236, 228, 0.05);
       vertical-align: middle;
     }
-    tbody tr { cursor: pointer; transition: background 0.12s; }
-    tbody tr:hover { background: var(--card-hover); }
-    tbody tr.active-row { background: rgba(103, 179, 119, 0.06); }
+    tbody tr { cursor: pointer; transition: background 0.13s; }
+    tbody tr:hover { background: rgba(103, 179, 119, 0.045); }
+    tbody tr.active-row { background: rgba(103, 179, 119, 0.08); }
     tbody tr:last-child td { border-bottom: 0; }
+
+    .cov-cell {
+      display: inline-flex; align-items: center; justify-content: flex-end; gap: 9px;
+    }
+    .cov-bar {
+      width: 48px; height: 5px; border-radius: 99px;
+      background: rgba(226, 236, 228, 0.08);
+      overflow: hidden; flex-shrink: 0;
+    }
+    .cov-bar > span {
+      display: block; height: 100%; border-radius: 99px;
+    }
+    .apy-main { font-weight: 600; font-size: 13px; }
+    .apy-sub { font-size: 10.5px; color: var(--dim); margin-top: 2px; }
 
     .vault-cell { display: flex; align-items: center; gap: 12px; }
     .token-avatar-wrap {
@@ -407,14 +526,23 @@
     .st-WARN { color: var(--amber); background: var(--amber-bg); }
 
     .row-action {
-      padding: 6px 13px; border-radius: 8px;
-      background: var(--card-tint); border: 1px solid var(--border);
-      color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer;
-      white-space: nowrap; transition: background 0.14s, border-color 0.14s;
+      padding: 6px 12px; border-radius: 8px;
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer;
+      white-space: nowrap; transition: background 0.14s, border-color 0.14s, color 0.14s;
     }
-    .row-action:hover { background: var(--card-hover); border-color: var(--border-strong); }
+    tbody tr:hover .row-action, .row-action:hover {
+      background: var(--card-tint); border-color: var(--border-strong); color: var(--text);
+    }
+    .row-action.is-ready {
+      background: rgba(103, 179, 119, 0.09); border-color: rgba(103, 179, 119, 0.28); color: var(--sage);
+      font-weight: 600;
+    }
+    tbody tr:hover .row-action.is-ready, .row-action.is-ready:hover {
+      background: rgba(103, 179, 119, 0.18); border-color: rgba(103, 179, 119, 0.5); color: #eef5ef;
+    }
     .row-action.selected-btn {
-      background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.4); color: var(--sage);
+      background: var(--sage-bg); border-color: rgba(103, 179, 119, 0.45); color: var(--sage);
     }
 
     /* ==================== SLIDE-OVER INSPECTOR DRAWER ==================== */
@@ -1389,18 +1517,29 @@
   </header>
 
   <main class="page">
-    <!-- ==================== SECTION 1: MARKETS (ALL 77 IMMEDIATELY + CATEGORY FILTERS) ==================== -->
+    <!-- ==================== SECTION 1: MARKETS ==================== -->
     <section id="section-markets">
+      <!-- INSTITUTIONAL PROTOCOL HEALTH STRIP -->
+      <div class="macro-strip" id="macroStrip"></div>
+
       <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;gap:12px;flex-wrap:wrap;">
         <span style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);">Top Ready Loops · ≥$5M Collateral · Ranked by Net Loop APY</span>
       </div>
       <!-- 4 BACKYARD-STYLE SPLIT SHOWCASE CARDS (DYNAMIC TOP READY LOOPS) -->
       <div class="featured-grid" id="featuredCards"></div>
 
-      <!-- FULL-WIDTH TABLE CARD (NO TABS — ALL MARKETS SHOWN BY DEFAULT) -->
+      <!-- FULL-WIDTH TABLE CARD (INSTITUTIONAL SCREENER) -->
       <div class="table-card">
         <div class="table-top">
-          <div class="active-chips" id="activeChips"></div>
+          <div class="table-top-row">
+            <div class="status-seg" id="statusSeg">
+              <button type="button" class="status-seg-btn active" data-qstatus="ALL" onclick="setQuickStatus('ALL')">All <span class="seg-cnt" id="segCntAll">0</span></button>
+              <button type="button" class="status-seg-btn" data-qstatus="HUMAN_REVIEW" onclick="setQuickStatus('HUMAN_REVIEW')">Ready <span class="seg-cnt" id="segCntReady">0</span></button>
+              <button type="button" class="status-seg-btn seg-watch" data-qstatus="WATCH" onclick="setQuickStatus('WATCH')">Watch <span class="seg-cnt" id="segCntWatch">0</span></button>
+              <button type="button" class="status-seg-btn seg-blocked" data-qstatus="BLOCKED" onclick="setQuickStatus('BLOCKED')">Blocked <span class="seg-cnt" id="segCntBlocked">0</span></button>
+            </div>
+            <div class="active-chips" id="activeChips"></div>
+          </div>
 
           <div class="filter-bar">
             <div class="search-wrap">
@@ -1456,7 +1595,7 @@
               <!-- BACKYARD GREEN TOGGLE: HIDE STALE -->
               <label class="switch-wrap" data-tip="Hide markets whose Solana DEX pool has <$1,000 24h volume or no trade in the last 12 hours.">
                 <span>Hide stale</span>
-                <input type="checkbox" id="toggleHideStale" />
+                <input type="checkbox" id="toggleHideStale" checked />
                 <span class="switch"></span>
               </label>
 
@@ -1526,10 +1665,10 @@
               <tr>
                 <th data-sort="symbol">Market / Asset</th>
                 <th data-sort="routing">Verdict <span class="info-i" data-tip="Deterministic verdict across Access (RPC/Token-2022), Entry (borrow & live price), and Exit (DEX depth & slippage).">ⓘ</span></th>
-                <th class="right" data-sort="kaminoCollateralUsd">Collateral <span class="info-i" data-tip="USD value of this collateral token supplied to Kamino (depositTvl). Excludes borrow-side stablecoin/SOL supply that Kamino UI includes in total 'Market size'.">ⓘ</span></th>
-                <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Summed seller-side (counterparty token) liquidity across Solana DEX pools via CoinGecko include_composition=true. Counts only what a seller can withdraw, never both sides of the pool.">ⓘ</span></th>
-                <th class="right" data-sort="exitCoveragePct">Exit Liquidity % <span class="info-i" data-tip="Seller-side Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Caution; ≥25% = Healthy.">ⓘ</span></th>
-                <th class="right" data-sort="assetYieldApyPct">Yield APY <span class="info-i" data-tip="Live intrinsic/supply yield APY of the collateral asset from Kamino.">ⓘ</span></th>
+                <th class="right sort-active" data-sort="kaminoCollateralUsd">Collateral <span class="info-i" data-tip="USD value of this collateral token supplied to Kamino (depositTvl).">ⓘ</span><span class="sort-arr">↓</span></th>
+                <th class="right" data-sort="summedPoolsReserveUsd">Exit Pools <span class="info-i" data-tip="Seller-side counterparty liquidity across Solana DEX pools via CoinGecko include_composition=true.">ⓘ</span></th>
+                <th class="right" data-sort="exitCoveragePct">Exit Coverage <span class="info-i" data-tip="Seller-side Solana DEX Pools ÷ Kamino Collateral × 100%. Below 1% = Blocked; 1–25% = Thin; ≥25% = Healthy.">ⓘ</span></th>
+                <th class="right" data-sort="netLoopApyAtMaxLtvPct">Max Loop APY <span class="info-i" data-tip="Estimated net loop APY at max Kamino LTV using live collateral yield and best borrow rate (base yield shown below).">ⓘ</span></th>
                 <th class="right">Action</th>
               </tr>
             </thead>
@@ -1753,8 +1892,8 @@
     let replayData = null;
     let chainsData = null;
     let currentCard = null;
-    let sortKey = 'exitCoveragePct';
-    let sortAsc = true;
+    let sortKey = 'kaminoCollateralUsd';
+    let sortAsc = false;
     let calcDepositUsd = 1000;
     let depositUnit = 'SOL'; // 'SOL' | 'USD'
     let calcDepositSol = 10;
@@ -1771,7 +1910,7 @@
     const selectedStatuses = new Set(['HUMAN_REVIEW', 'WATCH', 'BLOCKED']);
     const selectedCats = new Set(['RWA_STABLE', 'SOL_LST', 'BTC', 'OTHER']);
     const selectedStds = new Set(['spl-token', 'token-2022']);
-    let hideStale = false;
+    let hideStale = true;
     let mktShockEnabled = false;
     const mktShocks = { SOL_LST: 0, BTC: 0, RWA_STABLE: 0, OTHER: 0 };
 
@@ -2046,11 +2185,50 @@
       renderTable();
     }
 
+    function setQuickStatus(mode) {
+      selectedStatuses.clear();
+      if (mode === 'ALL') {
+        selectedStatuses.add('HUMAN_REVIEW');
+        selectedStatuses.add('WATCH');
+        selectedStatuses.add('BLOCKED');
+      } else {
+        selectedStatuses.add(mode);
+      }
+      document.querySelectorAll('[data-fstatus]').forEach((cb) => {
+        cb.checked = selectedStatuses.has(cb.dataset.fstatus);
+      });
+      renderTable();
+    }
+
+    function syncQuickStatusUi() {
+      const activeMode =
+        selectedStatuses.size === 3 ? 'ALL' :
+        selectedStatuses.size === 1 ? [...selectedStatuses][0] : '';
+      document.querySelectorAll('#statusSeg .status-seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.qstatus === activeMode);
+      });
+    }
+
+    function syncSortHeadersUi() {
+      document.querySelectorAll('#section-markets th[data-sort]').forEach((th) => {
+        const active = th.dataset.sort === sortKey;
+        th.classList.toggle('sort-active', active);
+        const prevArr = th.querySelector('.sort-arr');
+        if (prevArr) prevArr.remove();
+        if (active) {
+          const arr = document.createElement('span');
+          arr.className = 'sort-arr';
+          arr.textContent = sortAsc ? '↑' : '↓';
+          th.appendChild(arr);
+        }
+      });
+    }
+
     document.querySelectorAll('#section-markets th[data-sort]').forEach((th) => {
       th.addEventListener('click', () => {
         const k = th.dataset.sort;
         if (sortKey === k) sortAsc = !sortAsc;
-        else { sortKey = k; sortAsc = k === 'exitCoveragePct' || k === 'symbol'; }
+        else { sortKey = k; sortAsc = k === 'symbol'; }
         renderTable();
       });
     });
@@ -2084,6 +2262,7 @@
       document.getElementById('cntSpl').textContent = rows.filter((r) => (r.tokenStandard || 'spl-token') === 'spl-token').length;
       document.getElementById('cntT22').textContent = rows.filter((r) => r.tokenStandard === 'token-2022').length;
 
+      renderMacroStrip();
       renderFeaturedCards();
       renderTable();
       initReplaySelector();
@@ -2155,10 +2334,48 @@
       return picks;
     }
 
+    function renderMacroStrip() {
+      const el = document.getElementById('macroStrip');
+      if (!el || !lbData?.leaderboard) return;
+      const rows = lbData.leaderboard;
+      const totalTvl = rows.reduce((s, r) => s + (r.kaminoCollateralUsd || 0), 0);
+      const readyRows = rows.filter((r) => r.routing === 'HUMAN_REVIEW');
+      const blockedRows = rows.filter((r) => r.routing === 'BLOCKED');
+      const readyTvl = readyRows.reduce((s, r) => s + (r.kaminoCollateralUsd || 0), 0);
+      const blockedTvl = blockedRows.reduce((s, r) => s + (r.kaminoCollateralUsd || 0), 0);
+      const topPick = selectTopFeaturedMarkets(rows)[0] || null;
+      const topApy = topPick && typeof topPick.netLoopApyAtMaxLtvPct === 'number'
+        ? `+${topPick.netLoopApyAtMaxLtvPct.toFixed(1)}%`
+        : '—';
+
+      el.innerHTML = `
+        <div class="macro-card">
+          <div class="macro-k">Collateral Monitored</div>
+          <div class="macro-v">${fmtUsd(totalTvl)}</div>
+          <div class="macro-s">${rows.length} Kamino reserves · live</div>
+        </div>
+        <div class="macro-card is-clickable" onclick="setQuickStatus('HUMAN_REVIEW')">
+          <div class="macro-k">Ready to Loop</div>
+          <div class="macro-v c-green">${fmtUsd(readyTvl)}</div>
+          <div class="macro-s">${readyRows.length} verified markets</div>
+        </div>
+        <div class="macro-card is-clickable" onclick="setQuickStatus('BLOCKED')" data-tip="Collateral sitting in markets blocked by thin DEX exit liquidity, shut borrow reserves, or frozen token accounts.">
+          <div class="macro-k">Blocked by Risk Gates</div>
+          <div class="macro-v c-red">${fmtUsd(blockedTvl)}</div>
+          <div class="macro-s">${blockedRows.length} markets flagged unsafe</div>
+        </div>
+        <div class="macro-card ${topPick ? 'is-clickable' : ''}" ${topPick ? `onclick="openDrawer('${esc(topPick.cardId)}')"` : ''}>
+          <div class="macro-k">Top Verified Loop</div>
+          <div class="macro-v c-green">${topApy}</div>
+          <div class="macro-s">${topPick ? `${esc(topPick.symbol)} · ${fmtUsd(topPick.kaminoCollateralUsd)} TVL →` : '—'}</div>
+        </div>
+      `;
+    }
+
     function renderFeaturedCards() {
       const picks = selectTopFeaturedMarkets(lbData.leaderboard || []);
 
-      document.getElementById('featuredCards').innerHTML = picks.map((r) => {
+      document.getElementById('featuredCards').innerHTML = picks.map((r, idx) => {
         const cov = r.exitCoveragePct;
         const covStr = cov === null || cov === undefined ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(1) + '%';
         const apy = typeof r.netLoopApyAtMaxLtvPct === 'number' ? r.netLoopApyAtMaxLtvPct : null;
@@ -2170,14 +2387,17 @@
         return `
           <div class="feat-card" onclick="openDrawer('${esc(r.cardId)}')">
             <div class="feat-left">
-              <div class="proto-pill">
-                ${r.imageUrl ? `<img src="${esc(r.imageUrl)}" alt="" style="width:15px;height:15px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.remove()" />` : `<span class="proto-dot" style="background:${dotColor}"></span>`}
-                <span>${esc(shortMkt)}</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <div class="proto-pill">
+                  ${r.imageUrl ? `<img src="${esc(r.imageUrl)}" alt="" style="width:15px;height:15px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.remove()" />` : `<span class="proto-dot" style="background:${dotColor}"></span>`}
+                  <span>${esc(shortMkt)}</span>
+                </div>
+                <span class="feat-rank">#${idx + 1}</span>
               </div>
               <div>
                 <div class="feat-title">${esc(r.symbol)}</div>
                 <div class="feat-status ${r.routing === 'BLOCKED' ? 'c-red' : r.routing === 'WATCH' ? 'c-purple' : 'c-green'}">
-                  ${routeLabel(r.routing)} · ${covStr} exit pools
+                  ${routeLabel(r.routing)} · ${covStr} exit
                 </div>
               </div>
             </div>
@@ -2190,7 +2410,7 @@
                 <div class="feat-stat-lbl">TVL${maxLev ? ' · Max Loop' : ''}</div>
                 <div class="feat-tvl">${fmtUsd(r.kaminoCollateralUsd)}${maxLev ? ` · ${maxLev}` : ''}</div>
               </div>
-              <button type="button" class="feat-btn" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Inspect &amp; Simulate</button>
+              <button type="button" class="feat-btn" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Simulate &amp; Loop →</button>
             </div>
           </div>
         `;
@@ -2233,8 +2453,18 @@
         return true;
       });
 
+      // Update quick status segmented counts respecting current hideStale setting
+      const pool = lbData.leaderboard.filter((r) => !(hideStale && r.isStale));
+      const setTxt = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = String(v); };
+      setTxt('segCntAll', pool.length);
+      setTxt('segCntReady', pool.filter((r) => r.routing === 'HUMAN_REVIEW').length);
+      setTxt('segCntWatch', pool.filter((r) => r.routing === 'WATCH').length);
+      setTxt('segCntBlocked', pool.filter((r) => r.routing === 'BLOCKED').length);
+      syncQuickStatusUi();
+      syncSortHeadersUi();
+
       rows.sort((a, b) => {
-        const av = a[sortKey] ?? -1, bv = b[sortKey] ?? -1;
+        const av = a[sortKey] ?? -999999, bv = b[sortKey] ?? -999999;
         if (typeof av === 'string') return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
         return sortAsc ? av - bv : bv - av;
       });
@@ -2271,9 +2501,15 @@
 
       document.getElementById('marketTableBody').innerHTML = rows.map((r) => {
         const cov = r.exitCoveragePct;
-        const covStr = cov === null ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(2) + '%';
+        const covStr = cov === null ? '—' : cov >= 1000 ? '>999%' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(1) + '%';
+        const covFillPct = cov === null ? 0 : Math.min(100, Math.max(cov > 0 ? 4 : 0, cov));
+        const covFillCol = cov === null || cov < 1 ? 'var(--red)' : cov < 25 ? 'var(--amber)' : 'var(--sage)';
         const isSel = currentCard && currentCard.cardId === r.cardId;
-        const apyStr = r.assetYieldApyPct != null ? r.assetYieldApyPct.toFixed(2) + '%' : '—';
+        const loopApy = typeof r.netLoopApyAtMaxLtvPct === 'number' ? r.netLoopApyAtMaxLtvPct : null;
+        const loopApyStr = loopApy === null ? '—' : `${loopApy > 0 ? '+' : ''}${loopApy.toFixed(1)}%`;
+        const loopApyCls = loopApy === null ? 'dim' : loopApy > 0 ? 'c-green' : loopApy < 0 ? 'c-red' : 'muted';
+        const baseApyStr = r.assetYieldApyPct != null ? `${r.assetYieldApyPct.toFixed(1)}% base` : '';
+        const levStr = typeof r.maxLeverage === 'number' && r.maxLeverage > 1 ? `${r.maxLeverage.toFixed(1)}×` : '';
         let shockTagHtml = '';
         if (anyMktShock) {
           const st = evalRowShock(r);
@@ -2290,6 +2526,7 @@
         const borrowTip = Array.isArray(r.borrowBreakdown) && r.borrowBreakdown.length > 0
           ? 'Borrow liquidity across market reserves: ' + r.borrowBreakdown.map((b) => `${b.symbol} ${fmtUsd(b.availableUsd)} (${b.borrowApyPct}% APY, ${b.utilizationPct}% used)`).join(' · ')
           : '';
+        const isReady = r.routing === 'HUMAN_REVIEW';
         return `
           <tr class="${isSel ? 'active-row' : ''}" onclick="openDrawer('${esc(r.cardId)}')">
             <td>
@@ -2297,7 +2534,7 @@
                 ${tokenIconHtml(r.symbol, r.imageUrl)}
                 <div>
                   <div class="vault-name">${esc(r.symbol)}</div>
-                  <div class="vault-sub">${esc(r.kaminoMarketName)}${r.tokenStandard === 'token-2022' ? ' · Token-2022' : ''}${r.isStale ? ' · Stale' : ''}</div>
+                  <div class="vault-sub">${esc(r.kaminoMarketName.replace(' Market', ''))}${r.tokenStandard === 'token-2022' ? ' · T-2022' : ''}${r.isStale ? ' · Stale' : ''}</div>
                 </div>
               </div>
             </td>
@@ -2306,13 +2543,21 @@
               <div class="vault-sub" style="margin-top:3px;" ${borrowTip ? `data-tip="${esc(borrowTip)}"` : ''}>${esc(shortRowWhy(r))}${r.borrowBreakdown && r.borrowBreakdown.length > 1 ? ' ⓘ' : ''}</div>
               ${shockTagHtml}
             </td>
-            <td class="right">${fmtExact(r.kaminoCollateralUsd)}</td>
-            <td class="right">${fmtExact(r.summedPoolsReserveUsd)}</td>
-            <td class="right ${covCls(cov)}" style="font-weight:600">${covStr}</td>
-            <td class="right">${apyStr}</td>
+            <td class="right" data-tip="${esc(fmtExact(r.kaminoCollateralUsd))} collateral supplied">${fmtUsd(r.kaminoCollateralUsd)}</td>
+            <td class="right muted" data-tip="${esc(fmtExact(r.summedPoolsReserveUsd))} seller-side Solana DEX pools">${fmtUsd(r.summedPoolsReserveUsd)}</td>
             <td class="right">
-              <button type="button" class="row-action ${isSel ? 'selected-btn' : ''}" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">
-                ${isSel ? '✓ Inspecting' : 'Simulate'}
+              <div class="cov-cell">
+                <div class="cov-bar"><span style="width:${covFillPct.toFixed(0)}%;background:${covFillCol};"></span></div>
+                <span class="${covCls(cov)}" style="font-weight:600;min-width:46px;">${covStr}</span>
+              </div>
+            </td>
+            <td class="right">
+              <div class="apy-main ${loopApyCls}">${loopApyStr}</div>
+              ${baseApyStr || levStr ? `<div class="apy-sub">${[baseApyStr, levStr].filter(Boolean).join(' · ')}</div>` : ''}
+            </td>
+            <td class="right">
+              <button type="button" class="row-action ${isReady ? 'is-ready' : ''} ${isSel ? 'selected-btn' : ''}" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">
+                ${isSel ? '✓ Open' : isReady ? 'Loop →' : 'Inspect →'}
               </button>
             </td>
           </tr>
