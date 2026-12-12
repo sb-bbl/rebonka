@@ -2698,14 +2698,14 @@
       const eq = document.getElementById('depEquivLbl');
       const inp = document.getElementById('depInput');
       const presetsEl = document.getElementById('depPresets');
-      if (lbl) lbl.textContent = depositUnit === 'SOL' ? 'Deposit (SOL)' : 'Deposit (USD)';
+      if (lbl) lbl.textContent = 'Deposit';
       if (eq) {
         const baseEq = depositUnit === 'SOL'
-          ? `≈ ${fmtExact(calcDepositUsd)} (@ $${solPx.toFixed(2)}/SOL)`
+          ? `≈ ${fmtExact(calcDepositUsd)}`
           : `≈ ${(calcDepositUsd / solPx).toFixed(2)} SOL`;
         if (walletState.address && walletState.solBalance !== null) {
           const safeSol = Math.max(0, Number((walletState.solBalance - 0.05).toFixed(4)));
-          eq.innerHTML = `<span>${esc(baseEq)}</span><span style="float:right;">Wallet: <strong style="color:var(--text)">${walletState.solBalance.toFixed(4)} SOL</strong>${depositUnit === 'SOL' && safeSol > 0 ? ` · <button type="button" onclick="setDeposit(${safeSol})" style="background:none;border:0;padding:0;color:var(--sage);cursor:pointer;font-family:var(--mono);font-size:11px;text-decoration:underline;">Max</button>` : ''}</span>`;
+          eq.innerHTML = `<span>${esc(baseEq)}</span><span style="float:right;">Bal: <strong style="color:var(--text)">${walletState.solBalance.toFixed(3)} SOL</strong>${depositUnit === 'SOL' && safeSol > 0 ? ` · <button type="button" onclick="setDeposit(${safeSol})" style="background:none;border:0;padding:0;color:var(--sage);cursor:pointer;font-family:var(--mono);font-size:11px;text-decoration:underline;">Max</button>` : ''}</span>`;
         } else {
           eq.textContent = baseEq;
         }
@@ -3042,35 +3042,17 @@
       const liqDrop = L > 1 && liqT && ltv > 0 ? -((1 - ltv / liqT) * 100) : null;
       const ltvRatioPct = L <= 1 ? 0 : liqT ? Math.min(100, Math.round((ltv / liqT) * 100)) : 0;
 
-      // Kamino-style segmented LTV tick meter
+      // Compact single-line LTV status (replaces multi-row tick meter)
       const ltvBox = document.getElementById('ltvTickBox');
       if (ltvBox) {
-        const totalTicks = 36;
         const maxLtv = currentCard.asset.maxLtv || 0.75;
         const effectiveLiq = liqT || Math.min(0.95, maxLtv + 0.08);
-        const curIdx = Math.round(ltv * totalTicks);
-        const maxIdx = Math.round(maxLtv * totalTicks);
-        const liqIdx = Math.round(effectiveLiq * totalTicks);
-        const stateLbl = L <= 1 ? 'Zero debt' : ltv >= effectiveLiq * 0.9 ? 'High risk' : ltv >= maxLtv * 0.8 ? 'Moderate' : 'Healthy';
         const stateCls = L <= 1 ? 'c-green' : ltv >= effectiveLiq * 0.9 ? 'c-red' : ltv >= maxLtv * 0.8 ? 'c-amber' : 'c-green';
-        let ticks = '';
-        for (let i = 0; i < totalTicks; i++) {
-          let cls = 'ltv-tick';
-          if (i < curIdx) {
-            cls += i >= liqIdx - 2 ? ' on-bad' : i >= maxIdx - 3 ? ' on-warn' : ' on-safe';
-          } else if (i === maxIdx) {
-            cls += ' mark-max';
-          } else if (i === liqIdx) {
-            cls += ' mark-liq';
-          }
-          ticks += `<span class="${cls}"></span>`;
-        }
         ltvBox.innerHTML = `
-          <div class="ltv-tick-head">
-            <span class="${stateCls}" style="font-weight:600;">${stateLbl} · ${(ltv * 100).toFixed(0)}% LTV</span>
-            <span class="mono dim">Max ${(maxLtv * 100).toFixed(0)}% · Liq ${(effectiveLiq * 100).toFixed(0)}%</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-top:6px;">
+            <span class="mono ${stateCls}">${L <= 1 ? 'No debt (1×)' : `LTV ${(ltv * 100).toFixed(0)}% / ${(effectiveLiq * 100).toFixed(0)}% liq`}</span>
+            <span class="mono dim">Max ${maxLev.toFixed(2)}×</span>
           </div>
-          <div class="ltv-ticks">${ticks}</div>
         `;
       }
 
@@ -3128,37 +3110,33 @@
 
       let alert = '';
       if (currentCard.routing === 'BLOCKED') {
-        alert = `<div class="alert-note bad"><strong>Looping blocked:</strong> ${esc(limiter)}. Direct Kamino deposits still work, but rebonka blocks loops you cannot safely unwind.</div>`;
+        const shortWhy = x.summedPoolsReserveUsd === 0 || (x.exitCoverageAllPoolsPct !== null && x.exitCoverageAllPoolsPct < 1)
+          ? 'cannot unwind safely via DEX'
+          : entryBlocked
+            ? 'borrow liquidity too thin'
+            : 'access restrictions active';
+        alert = `<div class="alert-note bad"><strong>Looping blocked:</strong> ${shortWhy}.</div>`;
       } else if (hasRates && L > 1 && b > y) {
-        alert = `<div class="alert-note warn"><strong>Negative carry:</strong> borrow rate (${b}%) &gt; asset yield (${y}%). Holding 1× earns more than looping.</div>`;
+        alert = `<div class="alert-note warn"><strong>Negative carry:</strong> borrow ${b}% &gt; yield ${y}%.</div>`;
       } else if (Number.isFinite(safeMax) && calcDepositUsd > safeMax) {
-        alert = `<div class="alert-note warn"><strong>Above safe cap:</strong> ${fmtExact(calcDepositUsd)} exceeds ${fmtExact(safeMax)} (${esc(limiter)}).</div>`;
+        alert = `<div class="alert-note warn"><strong>Above safe cap:</strong> ${fmtExact(safeMax)} max (${esc(limiter)}).</div>`;
       }
 
+      const capCls = safeMax === 0 ? 'c-red' : capOver ? 'c-amber' : 'c-green';
       out.innerHTML = `
-        <div class="sim-hero-profit">
+        <div class="sim-hero-profit" style="align-items:flex-start;">
           <div>
-            <div class="dim" style="font-size:11.5px;">Est. Net Profit / Yr</div>
-            <div class="big ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : 'c-red'}">${yrUsd !== null ? fmtSigned(yrUsd) : loading ? 'Loading…' : '—'}</div>
+            <div class="dim" style="font-size:11px;">Est. Net / Yr</div>
+            <div class="big ${yrUsd === null ? 'muted' : yrUsd > 0 ? 'c-green' : yrUsd < 0 ? 'c-red' : ''}">${yrUsd !== null ? fmtSigned(yrUsd) : loading ? '…' : '—'}</div>
+            <div class="mono ${netApy !== null && netApy >= 0 ? 'c-green' : 'c-red'}" style="font-size:11.5px;margin-top:2px;">${netApy !== null ? `${netApy >= 0 ? '+' : ''}${netApy.toFixed(2)}% APY` : '—'}</div>
           </div>
-          <div style="text-align:right;">
-            <div class="mono ${netApy !== null && netApy >= 0 ? 'c-green' : 'c-red'}" style="font-size:13px;font-weight:600;">${netApy !== null ? `${netApy >= 0 ? '+' : ''}${netApy.toFixed(2)}% APY` : '—'}</div>
-            <div class="mono dim" style="font-size:11px;">${moUsd !== null ? `${fmtSigned(moUsd)}/mo` : '—'}</div>
+          <div style="text-align:right;" data-tip="${esc(limiter)}">
+            <div class="dim" style="font-size:11px;">Safe Cap ⓘ</div>
+            <div class="big ${capCls}" style="font-size:20px;">${Number.isFinite(safeMax) ? fmtUsd(safeMax) : 'Uncapped'}</div>
           </div>
         </div>
 
-        <div class="sim-cap-inline">
-          <div class="sim-cap-head">
-            <span class="muted">Safe max deposit</span>
-            <strong class="mono ${safeMax === 0 ? 'c-red' : capOver ? 'c-amber' : 'c-green'}">${Number.isFinite(safeMax) ? fmtExact(safeMax) : 'Uncapped'}</strong>
-          </div>
-          <div class="bn-track" style="height:6px;">
-            <div class="bn-fill" style="width:${capPct}%;background:${capColor};"></div>
-          </div>
-          <div class="dim" style="font-size:11px;margin-top:5px;">${esc(limiter)}</div>
-        </div>
-
-        <div class="surface-divider" style="margin:14px 0;"></div>
+        <div class="surface-divider" style="margin:12px 0;"></div>
 
         <div class="sim-kv-list" style="margin-top:0;">
           <div class="sim-kv-row">
@@ -3166,15 +3144,11 @@
             <span class="v">${fmtUsd(posUsd)} <span class="dim">${L <= 1 ? '(no debt)' : `(+${fmtUsd(debtUsd)} ${esc(borrowSym || 'debt')})`}</span></span>
           </div>
           <div class="sim-kv-row">
-            <span class="k">Borrow / Break-even</span>
-            <span class="v">${b != null ? b.toFixed(2) + '%' : '—'} <span class="dim">/ ${L <= 1 ? 'n/a' : beRate !== null ? beRate.toFixed(1) + '%' : '—'}</span></span>
+            <span class="k">Borrow / Exit</span>
+            <span class="v">${b != null ? b.toFixed(2) + '%' : '—'} <span class="dim">·</span> <span class="${exitCls}">${exitVal === 'No pool ($0)' ? 'No pool' : exitVal}</span></span>
           </div>
           <div class="sim-kv-row">
-            <span class="k">Exit vs NAV (${fmtUsd(posUsd)})</span>
-            <span class="v ${exitCls}">${exitVal}${exitSub && exitVal !== 'No route' && exitVal !== 'No pool ($0)' && exitVal !== '—' ? ` <span class="dim">(${esc(exitSub)})</span>` : ''}</span>
-          </div>
-          <div class="sim-kv-row">
-            <span class="k">Price drop to liquidation</span>
+            <span class="k">Liq. price drop</span>
             <span class="v ${liqDrop === null ? 'c-green' : liqDrop > -10 ? 'c-red' : liqDrop > -18 ? 'c-amber' : 'c-green'}">${L <= 1 ? 'Safe (1×)' : liqDrop !== null ? liqDrop.toFixed(1) + '%' : '—'}</span>
           </div>
         </div>
@@ -3209,14 +3183,32 @@
       const poolBarColor = x.metrics.exemptFromDexCoverage ? 'var(--sage)' : cov !== null && cov < 1 ? 'var(--red)' : cov !== null && cov < 25 ? 'var(--amber)' : 'var(--sage)';
       const totalBorrowAvail = e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd ?? 0;
 
-      // Kamino-style Select Borrow Asset Table (interactive rows sync with right-hand simulator!)
-      const borrowTableHtml = borrows.length > 0
+      // Multi-reserve interactive table; single-reserve markets get a compact 1-line strip
+      const borrowTableHtml = borrows.length === 1
+        ? (() => {
+            const b = borrows[0];
+            const u = Math.max(0, Math.min(100, b.utilizationPct ?? 0));
+            const uCls = b.availableUsd <= 0 || u >= 98 ? 'c-red' : u >= 90 ? 'c-amber' : 'c-green';
+            return `
+              <div class="surface-card" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="dim" style="font-size:12px;">Borrow</span>
+                  <strong style="font-size:14px;">${esc(b.symbol)}</strong>
+                  <span class="mono c-amber" style="font-size:13px;font-weight:600;">${b.borrowApyPct.toFixed(2)}% APY</span>
+                </div>
+                <div class="mono" style="display:flex;align-items:center;gap:14px;font-size:12.5px;">
+                  <span><strong class="${b.availableUsd < 100000 ? 'c-red' : ''}">${fmtUsd(b.availableUsd)}</strong> <span class="dim">free</span></span>
+                  <span class="${uCls}">${u.toFixed(1)}% <span class="dim">used</span></span>
+                </div>
+              </div>`;
+          })()
+        : borrows.length > 1
         ? `
           <div class="borrow-select-card">
             <div class="borrow-select-head">
               <div>
-                <strong style="font-size:14.5px;">${borrows.length > 1 ? 'Select borrow asset' : 'Borrow reserve'}</strong>
-                ${borrows.length > 1 ? '<span class="dim" style="font-size:11.5px;margin-left:8px;">Click to switch</span>' : ''}
+                <strong style="font-size:14.5px;">Select borrow asset</strong>
+                <span class="dim" style="font-size:11.5px;margin-left:8px;">Click to switch</span>
               </div>
               <span class="mono ${totalBorrowAvail < 100000 ? 'c-red' : totalBorrowAvail < 1000000 ? 'c-amber' : 'c-green'}" style="font-size:12px;font-weight:600;">${fmtUsd(totalBorrowAvail)} free</span>
             </div>
@@ -3303,13 +3295,10 @@
             <div>
               <h1 class="detail-hero-title">${esc(card.asset.symbol)} — ${esc(card.asset.kaminoMarketName)}</h1>
               <div class="detail-hero-tags">
-                ${statusTag(card.routing, routeLabel(card.routing))}
+                <span data-tip="Verdict evaluated for a ${fmtUsd(card.requestedSizeUsd)} exit.">${statusTag(card.routing, routeLabel(card.routing))}</span>
                 <span class="meta-sep">·</span>
-                <span>${esc(a.metrics.tokenStandard)}</span>
-                <span class="meta-sep">·</span>
-                <span>Max ${maxLev}× loop</span>
+                <span>Max ${maxLev}×</span>
                 ${card.generatedAt ? `<span class="meta-sep">·</span><span class="mono dim">Updated ${esc(fmtRelativeAge(card.generatedAt))}</span>` : ''}
-                ${e.metrics.isStale ? `<span class="meta-sep">·</span><span class="c-amber">Stale DEX quote</span>` : ''}
               </div>
             </div>
           </div>
@@ -3361,26 +3350,27 @@
               </div>
               <div>
                 <div class="bn-row-head">
-                  <span class="lbl">Solana Exit Pools <span class="info-i" data-tip="Counterparty token liquidity a seller can actually withdraw via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}${poolsEstimated(x.metrics) > 0 ? ' The ' + x.metrics.poolsCompositionVerified + ' largest pools are measured exactly; the other ' + poolsEstimated(x.metrics) + ' are counted at half their total value.' : ''}">ⓘ</span></span>
+                  <span class="lbl">Solana Exit Pools (${x.metrics.poolsCount || 0}) <span class="info-i" data-tip="Seller-side counterparty liquidity via CoinGecko include_composition=true (${poolsNote(x.metrics)}).${x.metrics.totalPoolTvlUsd ? ' Raw two-sided TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}">ⓘ</span></span>
                   <span class="val ${covCls(cov)}">${fmtUsd(poolsUsd)}</span>
                 </div>
                 <div class="bn-track"><div class="bn-fill" style="width:${poolBarPct.toFixed(1)}%;background:${poolBarColor};"></div></div>
               </div>
-              <div class="dim" style="font-size:11.5px;">${poolsNote(x.metrics)} · seller-side</div>
             </div>
           </div>
 
-          <div class="surface-divider"></div>
-
-          <div class="surface-subhead">
-            <span>Jupiter Sell Quotes (${esc(card.asset.symbol)} → USDC)</span>
-          </div>
-          ${jupLadderHtml}
-
-          <div class="dim" style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(226,236,228,0.06);font-size:12px;">
-            <span>DEX exit: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.dexExitClock || '—')}</strong></span>
-            <span>Issuer redeem: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.issuerRedemptionClock || 'Unverified')}</strong></span>
-          </div>
+          ${quotes.length > 0 ? `
+            <div class="surface-divider"></div>
+            <div class="surface-subhead">
+              <span>Jupiter Sell Quotes (${esc(card.asset.symbol)} → USDC)</span>
+            </div>
+            ${jupLadderHtml}
+            ${x.metrics.issuerRedemptionClock ? `<div class="dim" style="margin-top:12px;font-size:12px;">Issuer redeem: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.issuerRedemptionClock)}</strong></div>` : ''}
+          ` : `
+            <div class="dim" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(226,236,228,0.06);font-size:12px;">
+              ${poolsUsd === 0 ? 'No Solana DEX exit route' : deepLoading.has(card.cardId) ? 'Fetching live Jupiter quotes…' : 'Jupiter quotes pending'}
+              · Issuer redeem: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.issuerRedemptionClock || 'Unverified')}</strong>
+            </div>
+          `}
         </div>
 
         ${borrowTableHtml}
@@ -3389,15 +3379,15 @@
         <div class="surface-card">
           <div class="gate-tabs-bar" id="gateTabsBar">
             <button type="button" class="gate-tab-btn gt-${a.status} ${selectedGateKey === 'access' ? 'active' : ''}" data-gate="access" onclick="selectGateDetail('access')">
-              <span class="gt-lbl"><strong>1. Access</strong><small>Hold &amp; transfer</small></span>
+              <span class="gt-lbl"><strong>1. Access</strong></span>
               ${statusTag(a.status)}
             </button>
             <button type="button" class="gate-tab-btn gt-${e.status} ${selectedGateKey === 'entry' ? 'active' : ''}" data-gate="entry" onclick="selectGateDetail('entry')">
-              <span class="gt-lbl"><strong>2. Entry</strong><small>Borrow &amp; price</small></span>
+              <span class="gt-lbl"><strong>2. Entry</strong></span>
               ${statusTag(e.status)}
             </button>
             <button type="button" class="gate-tab-btn gt-${x.status} ${selectedGateKey === 'exit' ? 'active' : ''}" data-gate="exit" onclick="selectGateDetail('exit')">
-              <span class="gt-lbl"><strong>3. Exit</strong><small>Sell into USDC</small></span>
+              <span class="gt-lbl"><strong>3. Exit</strong></span>
               ${statusTag(x.status)}
             </button>
           </div>
@@ -3441,7 +3431,7 @@
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--muted);">
-            <span id="depUnitLbl">${depositUnit === 'SOL' ? 'Deposit (SOL)' : 'Deposit (USD)'}</span>
+            <span id="depUnitLbl">Deposit</span>
             <span class="dim">Borrowing <strong style="color:var(--text)" id="simBorrowLbl">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '—')}</strong></span>
           </div>
           <div class="sim-input-field">
@@ -3453,20 +3443,18 @@
           </div>
           <div class="mono dim" id="depEquivLbl" style="font-size:11px;margin:-2px 0 8px;">≈ ${fmtExact(calcDepositUsd)}</div>
           <div class="sim-preset-row" id="depPresets"></div>
-          <div class="dim" style="font-size:11px;margin:-8px 0 14px;">Verdict sized for ${fmtUsd(card.requestedSizeUsd)} exit.</div>
 
           <div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
-              <span>Loop Leverage</span>
+              <span>Leverage</span>
               <strong class="mono" style="color:var(--text)" id="levLbl">${calcLeverage.toFixed(1)}×</strong>
             </div>
             <input type="range" min="1" max="${maxLev}" step="0.1" value="${calcLeverage}" oninput="setLev(this.value)" />
-            <div class="mono dim" style="display:flex;justify-content:space-between;font-size:10px;"><span>1.0× Hold</span><span>Max ${maxLev}×</span></div>
           </div>
 
-          <div class="ltv-tick-clean" id="ltvTickBox"></div>
+          <div id="ltvTickBox"></div>
 
-          <div class="surface-divider" style="margin:16px 0;"></div>
+          <div class="surface-divider" style="margin:14px 0;"></div>
 
           <div id="simPaneSizing" style="${simTab === 'sizing' ? '' : 'display:none;'}">
             <div id="calcOut"></div>
@@ -3519,23 +3507,22 @@
                 </div>
               </div>
             ` : ''}
-            <button type="button" id="execLoopBtn" class="exec-loop-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}" onclick="onExecLoopClick()">
-              ${card.routing === 'BLOCKED' ? 'Looping Blocked by rebonka' : 'Build & Execute Kamino Loop'}
+            <button type="button" id="execLoopBtn" class="exec-loop-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}" data-tip="Non-custodial atomic Kamino flash-loop via Jupiter." onclick="onExecLoopClick()">
+              ${card.routing === 'BLOCKED' ? 'Looping Blocked' : 'Build & Execute Kamino Loop'}
             </button>
-            ${card.routing !== 'BLOCKED' ? '<div class="sim-onchain-sub">Non-custodial · Kamino flash-loop via Jupiter</div>' : ''}
             <div id="loopExecOut"></div>
           </div>
 
-          <div class="sim-onchain-wrap">
+          <div class="sim-onchain-wrap" style="margin-top:8px;">
             <button
               type="button"
               id="simOnchainBtn"
               class="sim-onchain-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}"
+              data-tip="Read-only Solana mainnet simulation (Kamino RefreshReserve + Memo). Spends 0 SOL."
               onclick="runOnchainSim(false)"
             >
-              ${card.routing === 'BLOCKED' ? 'Test Block Guardrail (0 SOL)' : 'Simulate on Solana (0 SOL)'}
+              ${card.routing === 'BLOCKED' ? 'Verify Block · 0 SOL' : 'Simulate on Solana · 0 SOL'}
             </button>
-            <div class="sim-onchain-sub">Read-only mainnet check · 0 SOL spent</div>
             <div id="onchainSimOut"></div>
           </div>
         </div>
@@ -3850,7 +3837,7 @@
 
       if (blocked) {
         btn.disabled = true;
-        btn.textContent = 'Looping Blocked by rebonka';
+        btn.textContent = 'Looping Blocked';
       } else if (loopExecState.loading) {
         btn.disabled = true;
         btn.textContent = isPlain ? 'Building Kamino Deposit tx…' : 'Building Kamino Flash-Loop tx…';
@@ -4019,8 +4006,8 @@
         btn.textContent = onchainSimState.loading
           ? 'Simulating on Solana mainnet…'
           : currentCard.routing === 'BLOCKED'
-            ? 'Test Block Guardrail (0 SOL)'
-            : 'Simulate on Solana (0 SOL)';
+            ? 'Verify Block · 0 SOL'
+            : 'Simulate on Solana · 0 SOL';
       }
 
       if (onchainSimState.cardId !== currentCard.cardId) {
