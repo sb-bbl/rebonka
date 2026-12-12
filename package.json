@@ -11,6 +11,7 @@
     "replay": "tsx src/cli/replay.ts",
     "simulate": "tsx src/cli/simulate.ts",
     "mcp": "tsx src/mcp/server.ts",
+    "watch": "tsx src/cli/watch.ts",
     "ui": "tsx src/server/ui-server.ts",
     "start": "node dist/server/ui-server.js",
     "test": "tsx --test src/**/*.test.ts",

@@ -23,7 +23,7 @@ Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by Coin
 | Protocol covered | Kamino Lend: 53 markets, 78 collateral reserves of $100K or more, 65 unique mints |
 | Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
 | Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
-| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, plus the MCP server in [`src/mcp/`](src/mcp), 32 passing |
+| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, the watcher, plus the MCP server in [`src/mcp/`](src/mcp), 38 passing |
 | Live app | https://rebonka-preview.fly.dev |
 | Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
 
@@ -208,10 +208,10 @@ flowchart LR
 | [`config/thresholds.json`](config/thresholds.json) | Every threshold of the three gates |
 | [`config/issuer-routes.json`](config/issuer-routes.json) | Issuer redemption notes per asset, maintained by hand |
 | [`src/clients/`](src/clients) | Typed clients: `coingecko`, `kamino`, `jupiter`, `solana-rpc`, and `solana-tx` (instructions for the preflight transaction) |
-| [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, `simulate` (preflight), `loop` (Kamino Multiply builder), `positions`, and the tests |
+| [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, `simulate` (preflight), `loop` (Kamino Multiply builder), `positions`, `watch` (verdict changes between scans), and the tests |
 | [`src/receipts/`](src/receipts) | Receipt recorder |
-| [`src/cli/`](src/cli) | `scan`, `replay` and `simulate` commands |
-| [`src/mcp/`](src/mcp) | MCP server over stdio with three read-only tools, no dependencies |
+| [`src/cli/`](src/cli) | `scan`, `replay`, `simulate` and `watch` commands |
+| [`src/mcp/`](src/mcp) | MCP server over stdio with four read-only tools, no dependencies |
 | [`src/server/ui-server.ts`](src/server/ui-server.ts) | HTTP server with no dependencies: pages, JSON API, rate limit |
 | [`web/`](web) | `landing.html`, `index.html` (scanner), `docs.html`. Plain HTML, no build step |
 
@@ -242,6 +242,7 @@ rebonka runs as an MCP server, so an agent can ask for the verdict before it bui
 | `list_markets` | optional `routing`, `symbol`, `limit` | Reserves of the last scan with verdict, collateral, exit liquidity, coverage and free borrow |
 | `get_card` | `cardId` or `symbol` | The verdict, the three gates with their findings, and what evidence would change each one |
 | `preflight` | `depositUsd`, plus `cardId` or `symbol`; optional `leverage`, `borrowReserve` | Safe maximum deposit, expected net APY and exit cost, and the result of `simulateTransaction` on mainnet. A blocked reserve is refused with the reason |
+| `recent_changes` | optional `limit`, `onlyWorse` | Reserves whose verdict changed between scans, newest first, from the watcher log |
 
 Run a scan first, then register the server in an MCP client:
 
@@ -258,6 +259,17 @@ Run a scan first, then register the server in an MCP client:
 ```
 
 Code: [`src/mcp/server.ts`](src/mcp/server.ts), [`src/mcp/tools.ts`](src/mcp/tools.ts).
+
+### It keeps watching
+
+`pnpm watch` rescans every 30 minutes with no one at the keyboard, compares each verdict with the previous scan, and appends every change to `out/alerts.jsonl`: the reserve, the verdict before and after, the three gates, and whether the move is stricter. Stricter moves are listed first. An agent reads the same log through `recent_changes`.
+
+```text
+CHANGED  sUSDai (sUSDai Market): HUMAN_REVIEW -> BLOCKED (stricter)
+CHANGED  PRIME (Figure Market): BLOCKED -> HUMAN_REVIEW (looser)
+```
+
+Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli/watch.ts).
 
 ## Try it
 
@@ -325,12 +337,14 @@ pnpm ui                      # serve the app at http://localhost:3000
 
 ```bash
 pnpm typecheck                       # TypeScript, strict
-pnpm test                            # gates, preflight, loop builder, positions and MCP tools
+pnpm test                            # gates, preflight, loop builder, positions, watcher and MCP tools
 pnpm scan --no-jupiter               # faster scan; Exit reports UNKNOWN without a quote
 pnpm card -- --symbol ONyc           # one asset with quotes at $10K, $100K and $1M
 pnpm replay -- --symbol syrupUSDC    # 90-day replay for one asset
 pnpm simulate -- --symbol syrupUSDC --size 50000 --leverage 3   # preflight on mainnet, no funds
 pnpm -s mcp                          # MCP server on stdio
+pnpm watch                           # rescan every 30 minutes and log verdict changes
+pnpm watch -- --once                 # one rescan, then exit
 pnpm build && pnpm start             # compiled server
 ```
 
@@ -371,7 +385,7 @@ Implemented in [`src/engine/math.ts`](src/engine/math.ts); the shock formula run
 
 ## What comes next
 
-- A watcher that rescans on a schedule and alerts when a reserve changes verdict.
+- Alerts from the watcher pushed to a channel (webhook), on top of the log it writes today.
 - The loop builder as an MCP tool that returns the unsigned transaction, so an agent can go from verdict to a transaction its owner signs.
 - Simulation of the full loop transaction for the connected wallet, beyond today's reserve refresh.
 - Exact seller-side liquidity for every pool, and reading of transfer-hook programs.

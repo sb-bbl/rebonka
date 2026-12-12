@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { handleMessage } from './server.js';
-import { getCard, listMarkets, preflight, ToolContext, ToolInputError, TOOLS } from './tools.js';
+import { getCard, listMarkets, preflight, recentChanges, ToolContext, ToolInputError, TOOLS } from './tools.js';
 
 function gate(status: string, findings: Array<Record<string, string>> = []) {
   return { status, metrics: {}, findings, receiptIds: ['001_coingecko_root'] };
@@ -105,8 +105,18 @@ test('rebonka MCP tools', async (t) => {
     await assert.rejects(preflight(ctx, { cardId: 'ONyc_47tfyE', depositUsd: 1000, leverage: 0.5 }), ToolInputError);
   });
 
+  await t.test('recent_changes reads the watcher log, newest first', () => {
+    assert.equal(recentChanges(ctx, {}).watcherHasRun, false);
+    const line = (symbol: string, worse: boolean) => JSON.stringify({ kind: 'CHANGED', worse, cardId: symbol + '_x', symbol, from: 'WATCH', to: worse ? 'BLOCKED' : 'HUMAN_REVIEW' });
+    fs.writeFileSync(path.join(ctx.outDir, 'alerts.jsonl'), [line('AAA', true), line('BBB', false), 'not json', ''].join('\n'));
+    const all = recentChanges(ctx, {});
+    assert.equal(all.returned, 2);
+    assert.equal(all.changes[0].symbol, 'BBB');
+    assert.deepEqual(recentChanges(ctx, { onlyWorse: true }).changes.map((c) => c.symbol), ['AAA']);
+  });
+
   await t.test('the tool list does not expose a way to force past a verdict', () => {
-    assert.deepEqual(TOOLS.map((tool) => tool.name), ['list_markets', 'get_card', 'preflight']);
+    assert.deepEqual(TOOLS.map((tool) => tool.name), ['list_markets', 'get_card', 'preflight', 'recent_changes']);
     assert.ok(!JSON.stringify(TOOLS).includes('force'));
   });
 
@@ -117,7 +127,7 @@ test('rebonka MCP tools', async (t) => {
     assert.equal(await handleMessage(ctx, { method: 'notifications/initialized' }), null);
 
     const list = await handleMessage(ctx, { id: 2, method: 'tools/list' });
-    assert.equal((list?.result as { tools: unknown[] }).tools.length, 3);
+    assert.equal((list?.result as { tools: unknown[] }).tools.length, 4);
 
     const call = await handleMessage(ctx, { id: 3, method: 'tools/call', params: { name: 'get_card', arguments: { cardId: 'ONyc_47tfyE' } } });
     const callResult = call?.result as { isError: boolean; content: Array<{ text: string }> };
