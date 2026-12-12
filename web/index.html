@@ -1391,7 +1391,10 @@
   <main class="page">
     <!-- ==================== SECTION 1: MARKETS (ALL 77 IMMEDIATELY + CATEGORY FILTERS) ==================== -->
     <section id="section-markets">
-      <!-- 4 BACKYARD-STYLE SPLIT SHOWCASE CARDS -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);">Top Ready Loops · ≥$5M Collateral · Ranked by Net Loop APY</span>
+      </div>
+      <!-- 4 BACKYARD-STYLE SPLIT SHOWCASE CARDS (DYNAMIC TOP READY LOOPS) -->
       <div class="featured-grid" id="featuredCards"></div>
 
       <!-- FULL-WIDTH TABLE CARD (NO TABS — ALL MARKETS SHOWN BY DEFAULT) -->
@@ -1772,7 +1775,6 @@
     let mktShockEnabled = false;
     const mktShocks = { SOL_LST: 0, BTC: 0, RWA_STABLE: 0, OTHER: 0 };
 
-    const FEATURED_SYMBOLS = ['nOPAL', 'syrupUSDC', 'ONyc', 'PST'];
 
     // ==================== TOOLTIP ====================
     const tipEl = document.getElementById('tipBubble');
@@ -2107,14 +2109,61 @@
       }
     }
 
+    function selectTopFeaturedMarkets(rows) {
+      const seen = new Set();
+      const picks = [];
+      const addFrom = (list) => {
+        for (const r of list) {
+          if (picks.length >= 4) break;
+          const sym = String(r.symbol || '').toUpperCase();
+          if (seen.has(sym)) continue;
+          seen.add(sym);
+          picks.push(r);
+        }
+      };
+
+      const isNonFiatReady = (r) =>
+        r.routing === 'HUMAN_REVIEW' &&
+        !FIAT_STABLES.has(String(r.symbol || '').toUpperCase());
+
+      // Primary tier: Ready non-fiat markets with >= $5M collateral & positive net loop APY, ranked by net loop APY
+      addFrom(
+        rows
+          .filter((r) => isNonFiatReady(r) && (r.kaminoCollateralUsd || 0) >= 5_000_000 && typeof r.netLoopApyAtMaxLtvPct === 'number' && r.netLoopApyAtMaxLtvPct > 0)
+          .sort((a, b) => (b.netLoopApyAtMaxLtvPct ?? -999) - (a.netLoopApyAtMaxLtvPct ?? -999)),
+      );
+
+      // Fallback 1: Ready non-fiat markets >= $1M collateral by net loop APY
+      if (picks.length < 4) {
+        addFrom(
+          rows
+            .filter((r) => isNonFiatReady(r) && (r.kaminoCollateralUsd || 0) >= 1_000_000 && typeof r.netLoopApyAtMaxLtvPct === 'number')
+            .sort((a, b) => (b.netLoopApyAtMaxLtvPct ?? -999) - (a.netLoopApyAtMaxLtvPct ?? -999)),
+        );
+      }
+
+      // Fallback 2: Largest Ready markets by collateral
+      if (picks.length < 4) {
+        addFrom(
+          rows
+            .filter((r) => r.routing === 'HUMAN_REVIEW')
+            .sort((a, b) => (b.kaminoCollateralUsd || 0) - (a.kaminoCollateralUsd || 0)),
+        );
+      }
+
+      return picks;
+    }
+
     function renderFeaturedCards() {
-      const picks = FEATURED_SYMBOLS
-        .map((sym) => lbData.leaderboard.find((r) => r.symbol === sym))
-        .filter(Boolean);
+      const picks = selectTopFeaturedMarkets(lbData.leaderboard || []);
 
       document.getElementById('featuredCards').innerHTML = picks.map((r) => {
         const cov = r.exitCoveragePct;
-        const covStr = cov === null ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(2) + '%';
+        const covStr = cov === null || cov === undefined ? '—' : cov >= 100 ? cov.toFixed(0) + '%' : cov.toFixed(1) + '%';
+        const apy = typeof r.netLoopApyAtMaxLtvPct === 'number' ? r.netLoopApyAtMaxLtvPct : null;
+        const apyStr = apy === null ? '—' : `${apy >= 0 ? '+' : ''}${apy.toFixed(1)}%`;
+        const apyCls = apy === null ? 'c-muted' : apy >= 0 ? 'c-green' : 'c-red';
+        const maxLev = typeof r.maxLeverage === 'number' ? `${r.maxLeverage.toFixed(1)}×` : '';
         const dotColor = r.routing === 'BLOCKED' ? 'var(--red)' : r.routing === 'WATCH' ? 'var(--purple)' : 'var(--sage)';
         const shortMkt = r.kaminoMarketName.replace(' Market', '').replace('Sentora ', '');
         return `
@@ -2127,18 +2176,18 @@
               <div>
                 <div class="feat-title">${esc(r.symbol)}</div>
                 <div class="feat-status ${r.routing === 'BLOCKED' ? 'c-red' : r.routing === 'WATCH' ? 'c-purple' : 'c-green'}">
-                  ${routeLabel(r.routing)} · ${esc(shortRowWhy(r))}
+                  ${routeLabel(r.routing)} · ${covStr} exit pools
                 </div>
               </div>
             </div>
             <div class="feat-right">
               <div>
-                <div class="feat-stat-lbl">Exit Liquidity</div>
-                <div class="feat-apy ${covCls(cov)}">${covStr}</div>
+                <div class="feat-stat-lbl" data-tip="Net loop carry APY at max Kamino LTV using live collateral yield and best borrow rate.">Max Loop APY</div>
+                <div class="feat-apy ${apyCls}">${apyStr}</div>
               </div>
               <div>
-                <div class="feat-stat-lbl">Collateral</div>
-                <div class="feat-tvl">${fmtExact(r.kaminoCollateralUsd)}</div>
+                <div class="feat-stat-lbl">TVL${maxLev ? ' · Max Loop' : ''}</div>
+                <div class="feat-tvl">${fmtUsd(r.kaminoCollateralUsd)}${maxLev ? ` · ${maxLev}` : ''}</div>
               </div>
               <button type="button" class="feat-btn" onclick="event.stopPropagation(); openDrawer('${esc(r.cardId)}')">Inspect &amp; Simulate</button>
             </div>

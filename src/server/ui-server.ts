@@ -450,7 +450,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
             row.exitCoveragePct = c.headline.exitCoveragePct;
             row.assetYieldApyPct = c.asset.assetYieldApyPct;
             row.maxLtv = c.asset.maxLtv;
+            row.maxLeverage = c.asset.maxLeverage;
             row.liquidationThreshold = c.gates.exit.metrics.liquidationThreshold;
+            row.netLoopApyAtMaxLtvPct = c.gates.entry.metrics.netLoopApyAtMaxLtvPct;
+            row.bestBorrowApyPct =
+              c.gates.entry.metrics.bestBorrowApyPct ?? c.gates.entry.metrics.primaryBorrowApyPct;
             const summary = summarizeCardReason(c);
             row.primaryReason = summary.primaryReason;
             row.reasonTags = summary.shortTags;
