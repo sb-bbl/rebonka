@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { handleMessage } from './server.js';
+import { getCard, listMarkets, preflight, ToolContext, ToolInputError, TOOLS } from './tools.js';
+
+function gate(status: string, findings: Array<Record<string, string>> = []) {
+  return { status, metrics: {}, findings, receiptIds: ['001_coingecko_root'] };
+}
+
+function card(cardId: string, symbol: string, routing: string) {
+  return {
+    schemaVersion: 'rebonka-card-v1',
+    cardId,
+    cardHash: 'ab'.repeat(32),
+    generatedAt: '2026-12-11T00:00:00.000Z',
+    attribution: 'Powered by CoinGecko API',
+    asset: {
+      symbol,
+      mint: 'So11111111111111111111111111111111111111112',
+      kaminoMarketName: 'Test Market',
+      assetYieldApyPct: 10,
+      maxLtv: 0.75,
+      maxLeverage: 4,
+    },
+    requestedSizeUsd: 100000,
+    routing,
+    headline: { exitCoveragePct: 1.3, kaminoCollateralUsd: 150_000_000, summedPoolsReserveUsd: 2_000_000, summary: 'summary' },
+    gates: {
+      access: gate('PASS'),
+      entry: gate('BLOCKED', [
+        { code: 'BORROW_LIQUIDITY_SHUT', severity: 'BLOCKED', message: 'No free borrow.', whatWouldResolve: 'Free borrow above $100,000.' },
+      ]),
+      exit: gate('WARN'),
+    },
+    receipts: [],
+  };
+}
+
+function makeContext(): ToolContext {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rebonka-mcp-'));
+  fs.mkdirSync(path.join(outDir, 'cards'));
+  const cards = [
+    card('ONyc_47tfyE', 'ONyc', 'BLOCKED'),
+    card('PST_CyyFAp', 'PST', 'HUMAN_REVIEW'),
+    card('PST_52FSGe', 'PST', 'BLOCKED'),
+  ];
+  for (const c of cards) fs.writeFileSync(path.join(outDir, 'cards', `${c.cardId}.json`), JSON.stringify(c));
+  fs.writeFileSync(
+    path.join(outDir, 'leaderboard.json'),
+    JSON.stringify({
+      generatedAt: '2026-12-11T00:00:00.000Z',
+      counts: { BLOCKED: 2, HUMAN_REVIEW: 1 },
+      leaderboard: cards.map((c) => ({
+        cardId: c.cardId,
+        symbol: c.asset.symbol,
+        kaminoMarketName: c.asset.kaminoMarketName,
+        routing: c.routing,
+        kaminoCollateralUsd: 150_000_000,
+        summedPoolsReserveUsd: 2_000_000,
+        exitCoveragePct: 1.3,
+        totalBorrowAvailableUsd: 17_180,
+        access: 'PASS',
+        entry: 'BLOCKED',
+        exit: 'WARN',
+      })),
+    }),
+  );
+  return { outDir, receiptsDir: path.join(outDir, 'receipts'), rpcUrl: 'http://127.0.0.1:9' };
+}
+
+test('rebonka MCP tools', async (t) => {
+  const ctx = makeContext();
+
+  await t.test('list_markets filters by verdict and by symbol', () => {
+    const blocked = listMarkets(ctx, { routing: 'blocked' });
+    assert.equal(blocked.matched, 2);
+    assert.deepEqual(blocked.markets.map((m) => m.cardId).sort(), ['ONyc_47tfyE', 'PST_52FSGe']);
+    assert.equal(listMarkets(ctx, { symbol: 'pst' }).matched, 2);
+    assert.equal(listMarkets(ctx, { limit: 1 }).returned, 1);
+    assert.throws(() => listMarkets(ctx, { routing: 'SAFE' }), ToolInputError);
+  });
+
+  await t.test('get_card returns the verdict and what would resolve each finding', () => {
+    const c = getCard(ctx, { cardId: 'onyc_47tfye' });
+    assert.equal(c.verdict, 'BLOCKED');
+    assert.equal(c.gates.entry.findings[0].code, 'BORROW_LIQUIDITY_SHUT');
+    assert.equal(c.gates.entry.findings[0].whatWouldResolve, 'Free borrow above $100,000.');
+  });
+
+  await t.test('get_card asks for a card id when a symbol has several reserves', () => {
+    assert.throws(() => getCard(ctx, { symbol: 'PST' }), /PST_52FSGe.*PST_CyyFAp|PST_CyyFAp.*PST_52FSGe/);
+    assert.throws(() => getCard(ctx, { symbol: 'NOPE' }), ToolInputError);
+    assert.throws(() => getCard(ctx, {}), ToolInputError);
+  });
+
+  await t.test('a card id cannot reach outside the cards folder', () => {
+    assert.throws(() => getCard(ctx, { cardId: '../leaderboard' }), ToolInputError);
+  });
+
+  await t.test('preflight rejects a bad size before touching the network', async () => {
+    await assert.rejects(preflight(ctx, { cardId: 'ONyc_47tfyE', depositUsd: -5 }), ToolInputError);
+    await assert.rejects(preflight(ctx, { cardId: 'ONyc_47tfyE', depositUsd: 1000, leverage: 0.5 }), ToolInputError);
+  });
+
+  await t.test('the tool list does not expose a way to force past a verdict', () => {
+    assert.deepEqual(TOOLS.map((tool) => tool.name), ['list_markets', 'get_card', 'preflight']);
+    assert.ok(!JSON.stringify(TOOLS).includes('force'));
+  });
+
+  await t.test('protocol: initialize, tools/list, tools/call and unknown methods', async () => {
+    const init = await handleMessage(ctx, { id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
+    assert.equal((init?.result as { protocolVersion: string }).protocolVersion, '2024-11-05');
+
+    assert.equal(await handleMessage(ctx, { method: 'notifications/initialized' }), null);
+
+    const list = await handleMessage(ctx, { id: 2, method: 'tools/list' });
+    assert.equal((list?.result as { tools: unknown[] }).tools.length, 3);
+
+    const call = await handleMessage(ctx, { id: 3, method: 'tools/call', params: { name: 'get_card', arguments: { cardId: 'ONyc_47tfyE' } } });
+    const callResult = call?.result as { isError: boolean; content: Array<{ text: string }> };
+    assert.equal(callResult.isError, false);
+    assert.equal(JSON.parse(callResult.content[0].text).verdict, 'BLOCKED');
+
+    const bad = await handleMessage(ctx, { id: 4, method: 'tools/call', params: { name: 'get_card', arguments: {} } });
+    assert.equal((bad?.result as { isError: boolean }).isError, true);
+
+    const unknown = await handleMessage(ctx, { id: 5, method: 'resources/list' });
+    assert.equal((unknown?.error as { code: number }).code, -32601);
+  });
+});

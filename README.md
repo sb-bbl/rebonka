@@ -23,14 +23,14 @@ Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by Coin
 | Protocol covered | Kamino Lend: 53 markets, 78 collateral reserves of $100K or more, 65 unique mints |
 | Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
 | Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
-| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, 24 passing |
+| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, plus the MCP server in [`src/mcp/`](src/mcp), 32 passing |
 | Live app | https://rebonka-preview.fly.dev |
 | Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
 
 ## At a glance
 
 - **What it is.** A scanner that answers one question per Kamino collateral: if you enter at this size, can you get out? When the answer allows it, the same page builds the position for you to sign.
-- **Who uses it.** A vault curator about to loop a real-world asset and deciding the size. A risk desk that needs to know which collateral could be sold today. An agent that needs a yes or no before it builds a transaction.
+- **Who uses it.** A vault curator about to loop a real-world asset and deciding the size. A risk desk that needs to know which collateral could be sold today. An agent that needs a yes or no before it builds a transaction, and gets it over MCP.
 - **What it decides.** One verdict per reserve from three gates, with the finding that caused it and what evidence would change it.
 - **What keeps it honest.** Fixed thresholds, pure functions, unit tests, and missing evidence reported as `UNKNOWN` instead of passing.
 - **How to try it.** Open the live app, or run `pnpm scan` and `pnpm ui` with a CoinGecko API key. Steps are in [Try it](#try-it).
@@ -211,6 +211,7 @@ flowchart LR
 | [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, `simulate` (preflight), `loop` (Kamino Multiply builder), `positions`, and the tests |
 | [`src/receipts/`](src/receipts) | Receipt recorder |
 | [`src/cli/`](src/cli) | `scan`, `replay` and `simulate` commands |
+| [`src/mcp/`](src/mcp) | MCP server over stdio with three read-only tools, no dependencies |
 | [`src/server/ui-server.ts`](src/server/ui-server.ts) | HTTP server with no dependencies: pages, JSON API, rate limit |
 | [`web/`](web) | `landing.html`, `index.html` (scanner), `docs.html`. Plain HTML, no build step |
 
@@ -231,6 +232,32 @@ The **Positions** page reads the Kamino obligations of a wallet, shows each one 
 </p>
 
 Code: [`src/engine/simulate.ts`](src/engine/simulate.ts), [`src/engine/loop.ts`](src/engine/loop.ts), [`src/engine/positions.ts`](src/engine/positions.ts).
+
+## Use it from an agent
+
+rebonka runs as an MCP server, so an agent can ask for the verdict before it builds anything. The tools are read only: none of them builds, signs or sends a transaction, and none can force past a `BLOCKED` verdict.
+
+| Tool | Input | Returns |
+|---|---|---|
+| `list_markets` | optional `routing`, `symbol`, `limit` | Reserves of the last scan with verdict, collateral, exit liquidity, coverage and free borrow |
+| `get_card` | `cardId` or `symbol` | The verdict, the three gates with their findings, and what evidence would change each one |
+| `preflight` | `depositUsd`, plus `cardId` or `symbol`; optional `leverage`, `borrowReserve` | Safe maximum deposit, expected net APY and exit cost, and the result of `simulateTransaction` on mainnet. A blocked reserve is refused with the reason |
+
+Run a scan first, then register the server in an MCP client:
+
+```json
+{
+  "mcpServers": {
+    "rebonka": {
+      "command": "pnpm",
+      "args": ["-s", "mcp"],
+      "cwd": "/path/to/rebonka"
+    }
+  }
+}
+```
+
+Code: [`src/mcp/server.ts`](src/mcp/server.ts), [`src/mcp/tools.ts`](src/mcp/tools.ts).
 
 ## Try it
 
@@ -298,11 +325,12 @@ pnpm ui                      # serve the app at http://localhost:3000
 
 ```bash
 pnpm typecheck                       # TypeScript, strict
-pnpm test                            # gates, preflight, loop builder and positions
+pnpm test                            # gates, preflight, loop builder, positions and MCP tools
 pnpm scan --no-jupiter               # faster scan; Exit reports UNKNOWN without a quote
 pnpm card -- --symbol ONyc           # one asset with quotes at $10K, $100K and $1M
 pnpm replay -- --symbol syrupUSDC    # 90-day replay for one asset
 pnpm simulate -- --symbol syrupUSDC --size 50000 --leverage 3   # preflight on mainnet, no funds
+pnpm -s mcp                          # MCP server on stdio
 pnpm build && pnpm start             # compiled server
 ```
 
@@ -344,7 +372,7 @@ Implemented in [`src/engine/math.ts`](src/engine/math.ts); the shock formula run
 ## What comes next
 
 - A watcher that rescans on a schedule and alerts when a reserve changes verdict.
-- The preflight and the loop builder as tools over MCP, so an agent can ask for the verdict, and for the transaction, before it acts.
+- The loop builder as an MCP tool that returns the unsigned transaction, so an agent can go from verdict to a transaction its owner signs.
 - Simulation of the full loop transaction for the connected wallet, beyond today's reserve refresh.
 - Exact seller-side liquidity for every pool, and reading of transfer-hook programs.
 
