@@ -1839,8 +1839,9 @@
     }
     function fmtSigned(v) {
       if (v === null || v === undefined || !Number.isFinite(v)) return '—';
-      if (v === 0) return '$0';
-      return (v > 0 ? '+$' : '−$') + Math.round(Math.abs(v)).toLocaleString('en-US');
+      const rounded = Math.round(Math.abs(v));
+      if (rounded === 0) return '$0';
+      return (v > 0 ? '+$' : '−$') + rounded.toLocaleString('en-US');
     }
     function fmtRelativeAge(iso) {
       if (!iso) return '';
@@ -2631,17 +2632,17 @@
       const a = card.gates.access, e = card.gates.entry, x = card.gates.exit;
       if (card.routing === 'BLOCKED') {
         const bits = [];
-        if (x.metrics.summedPoolsReserveUsd === 0) bits.push(`$0 Solana DEX pools against ${fmtUsd(x.metrics.kaminoCollateralUsd)} collateral`);
-        else if (x.metrics.exitCoverageAllPoolsPct !== null && x.metrics.exitCoverageAllPoolsPct < 1) bits.push(`Solana pools hold only ${fmtUsd(x.metrics.summedPoolsReserveUsd)} vs ${fmtUsd(x.metrics.kaminoCollateralUsd)} locked on Kamino (${x.metrics.exitCoverageAllPoolsPct}%)`);
-        if (x.metrics.jupiterExitQuotes?.some((q) => q.sizeUsd === 100000 && !q.tradable)) bits.push(`no Jupiter route for a $100K sell`);
-        if (e.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT' || f.code === 'NO_ACTIVE_BORROW_RESERVE')) bits.push(`only ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free market borrow liquidity`);
-        if (a.status === 'BLOCKED') bits.push(`restrictive Token-2022 controls active on-chain`);
-        return 'Blocked: ' + bits.slice(0, 2).join('; ') + '.';
+        if (x.metrics.summedPoolsReserveUsd === 0) bits.push(`$0 Solana DEX exit vs ${fmtUsd(x.metrics.kaminoCollateralUsd)} collateral`);
+        else if (x.metrics.exitCoverageAllPoolsPct !== null && x.metrics.exitCoverageAllPoolsPct < 1) bits.push(`${fmtUsd(x.metrics.summedPoolsReserveUsd)} exit pools vs ${fmtUsd(x.metrics.kaminoCollateralUsd)} collateral (${x.metrics.exitCoverageAllPoolsPct}%)`);
+        if (x.metrics.jupiterExitQuotes?.some((q) => q.sizeUsd === 100000 && !q.tradable)) bits.push(`no Jupiter $100K sell route`);
+        if (e.findings.some((f) => f.code === 'BORROW_LIQUIDITY_SHUT' || f.code === 'NO_ACTIVE_BORROW_RESERVE')) bits.push(`only ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free to borrow`);
+        if (a.status === 'BLOCKED') bits.push(`Token-2022 accounts frozen by default`);
+        return 'Looping blocked: ' + bits.slice(0, 2).join('; ') + ' — unsafe to unwind.';
       }
       if (card.routing === 'WATCH') {
-        return `DEX swaps work on Solana, but native ${a.metrics.issuerName || 'issuer'} redemption is unverified and seller-side pools cover ${x.metrics.exitCoverageAllPoolsPct}% of collateral.`;
+        return `DEX exit works (${x.metrics.exitCoverageAllPoolsPct}% coverage), but native ${a.metrics.issuerName || 'issuer'} redemption on Solana is unverified.`;
       }
-      return `Passes hard checks: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} seller-side Solana exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free borrow liquidity.`;
+      return `Ready to loop: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} seller-side exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free to borrow.`;
     }
 
     function borrowBreakdownTip(eMetrics) {
@@ -2788,15 +2789,23 @@
       const g = currentCard.gates[key];
       if (!g) return;
       const list = g.findings && g.findings.length > 0
-        ? g.findings.map((f) => `
+        ? g.findings
+            .filter((f) => !(f.code === 'EXIT_QUOTE_MISSING' && currentCard.gates.exit.metrics.summedPoolsReserveUsd === 0))
+            .map((f) => {
+              const msg = String(f.message || '').replace(/;\s*∞× main pool/g, '');
+              const resolve = f.whatWouldResolve
+                ? String(f.whatWouldResolve).replace('Run the scan with Jupiter quotes enabled (default) or a deep probe for this asset.', 'Fetch a live Jupiter sell quote to verify executable depth.')
+                : '';
+              return `
             <div class="gd-finding">
               <span class="gd-dot d-${esc(f.severity)}"></span>
               <div>
-                <div>${esc(f.message)}</div>
-                ${f.whatWouldResolve ? `<div class="gd-resolve">To resolve: ${esc(f.whatWouldResolve)}</div>` : ''}
+                <div>${esc(msg)}</div>
+                ${resolve ? `<div class="gd-resolve">${esc(resolve)}</div>` : ''}
               </div>
-            </div>`).join('')
-        : `<div class="gd-finding"><span class="gd-dot d-PASS"></span><div>All deterministic checks in this gate passed.</div></div>`;
+            </div>`;
+            }).join('')
+        : `<div class="gd-finding"><span class="gd-dot d-PASS"></span><div>All checks passed.</div></div>`;
       box.innerHTML = list;
     }
 
@@ -3119,16 +3128,11 @@
 
       let alert = '';
       if (currentCard.routing === 'BLOCKED') {
-        const profitClause = yrUsd !== null && yrUsd > 0
-          ? `Paper yield looks like ${fmtSigned(yrUsd)}/yr, but safe deposit cap is $0`
-          : yrUsd !== null && yrUsd < 0
-            ? `Looping loses ${fmtExact(Math.abs(yrUsd))}/yr at ${L.toFixed(1)}× and safe deposit cap is $0`
-            : `Safe deposit cap is $0`;
-        alert = `<div class="alert-note bad"><strong>Do not enter:</strong> ${profitClause} (${esc(limiter)}).</div>`;
+        alert = `<div class="alert-note bad"><strong>Looping blocked:</strong> ${esc(limiter)}. Direct Kamino deposits still work, but rebonka blocks loops you cannot safely unwind.</div>`;
       } else if (hasRates && L > 1 && b > y) {
-        alert = `<div class="alert-note warn"><strong>Borrow costs more than yield:</strong> ${esc(borrowSym || 'Borrow')} (${b}%) &gt; asset yield (${y}%). Holding at 1.0× earns more than looping.</div>`;
+        alert = `<div class="alert-note warn"><strong>Negative carry:</strong> borrow rate (${b}%) &gt; asset yield (${y}%). Holding 1× earns more than looping.</div>`;
       } else if (Number.isFinite(safeMax) && calcDepositUsd > safeMax) {
-        alert = `<div class="alert-note warn"><strong>Size too large:</strong> ${fmtExact(calcDepositUsd)} exceeds safe cap of ${fmtExact(safeMax)} (${esc(limiter)}).</div>`;
+        alert = `<div class="alert-note warn"><strong>Above safe cap:</strong> ${fmtExact(calcDepositUsd)} exceeds ${fmtExact(safeMax)} (${esc(limiter)}).</div>`;
       }
 
       out.innerHTML = `
@@ -3211,10 +3215,10 @@
           <div class="borrow-select-card">
             <div class="borrow-select-head">
               <div>
-                <strong style="font-size:14.5px;">Select borrow asset</strong>
-                <span class="dim" style="font-size:11.5px;margin-left:8px;">Click a row to simulate borrowing it</span>
+                <strong style="font-size:14.5px;">${borrows.length > 1 ? 'Select borrow asset' : 'Borrow reserve'}</strong>
+                ${borrows.length > 1 ? '<span class="dim" style="font-size:11.5px;margin-left:8px;">Click to switch</span>' : ''}
               </div>
-              <span class="mono ${totalBorrowAvail < 100000 ? 'c-red' : totalBorrowAvail < 1000000 ? 'c-amber' : 'c-green'}" style="font-size:12px;font-weight:600;">${fmtUsd(totalBorrowAvail)} free total</span>
+              <span class="mono ${totalBorrowAvail < 100000 ? 'c-red' : totalBorrowAvail < 1000000 ? 'c-amber' : 'c-green'}" style="font-size:12px;font-weight:600;">${fmtUsd(totalBorrowAvail)} free</span>
             </div>
             <div class="table-scroll">
               <table class="borrow-tbl">
@@ -3289,7 +3293,7 @@
                 </div>`;
             }).join('')}
           </div>`
-        : `<div class="dim" style="font-size:12px;">${poolsUsd === 0 ? 'No Solana DEX pools indexed ($0) — Jupiter cannot route an exit.' : deepLoading.has(card.cardId) ? 'Fetching live Jupiter sell quotes ($10K / $100K / $1M)…' : 'No live Jupiter sell quotes loaded yet.'}</div>`;
+        : `<div class="dim" style="font-size:12px;">${poolsUsd === 0 ? 'No Solana DEX route — cannot swap back to USDC.' : deepLoading.has(card.cardId) ? 'Fetching Jupiter sell quotes ($10K / $100K / $1M)…' : 'No live Jupiter quotes yet.'}</div>`;
 
       // ==================== LEFT COLUMN: CLEAN FLAT SURFACES (NO BOX-IN-BOX) ====================
       document.getElementById('detailMain').innerHTML = `
@@ -3316,22 +3320,20 @@
           <div class="kpi-tile">
             <div class="k">Collateral <span class="info-i" data-tip="USD value of this collateral reserve deposited on Kamino (excludes borrow-side stablecoins included in Kamino's 'Market size').">ⓘ</span></div>
             <div class="v">${fmtUsd(collatUsd)}</div>
-            <div class="s">${esc(card.asset.symbol)} supplied</div>
           </div>
           <div class="kpi-tile">
             <div class="k">Available to Borrow <span class="info-i" data-tip="Total borrowable liquidity across all active borrow reserves in this Kamino market (from actualAvailableLiquidityUsd).">ⓘ</span></div>
             <div class="v ${totalBorrowAvail < 100000 ? 'c-red' : totalBorrowAvail < 1000000 ? 'c-amber' : ''}">${fmtUsd(totalBorrowAvail)}</div>
-            <div class="s">${borrows.length} borrow reserve${borrows.length === 1 ? '' : 's'}</div>
+            <div class="s">${borrows.length > 1 ? `${borrows.length} reserves` : esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '—')}</div>
           </div>
           <div class="kpi-tile">
             <div class="k">Collateral APY</div>
             <div class="v c-green">${card.asset.assetYieldApyPct != null ? card.asset.assetYieldApyPct.toFixed(2) + '%' : '—'}</div>
-            <div class="s">Live Kamino yield</div>
           </div>
           <div class="kpi-tile">
             <div class="k">Max LTV</div>
             <div class="v">${(card.asset.maxLtv * 100).toFixed(0)}%</div>
-            <div class="s">Liq threshold ${x.metrics.liquidationThreshold ? (x.metrics.liquidationThreshold * 100).toFixed(0) + '%' : '—'}</div>
+            <div class="s">Liq ${x.metrics.liquidationThreshold ? (x.metrics.liquidationThreshold * 100).toFixed(0) + '%' : '—'}</div>
           </div>
         </div>
 
@@ -3352,39 +3354,32 @@
             <div class="bn-bars">
               <div>
                 <div class="bn-row-head">
-                  <span class="lbl">Locked on Kamino (Collateral)</span>
+                  <span class="lbl">Kamino Collateral</span>
                   <span class="val">${fmtUsd(collatUsd)}</span>
                 </div>
                 <div class="bn-track"><div class="bn-fill" style="width:100%;background:rgba(226,236,228,0.25);"></div></div>
               </div>
               <div>
                 <div class="bn-row-head">
-                  <span class="lbl">Solana Exit Pools (Seller Side) <span class="info-i" data-tip="Counterparty token liquidity a seller can actually withdraw via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}${poolsEstimated(x.metrics) > 0 ? ' The ' + x.metrics.poolsCompositionVerified + ' largest pools are measured exactly; the other ' + poolsEstimated(x.metrics) + ' are counted at half their total value.' : ''}">ⓘ</span></span>
+                  <span class="lbl">Solana Exit Pools <span class="info-i" data-tip="Counterparty token liquidity a seller can actually withdraw via CoinGecko include_composition=true.${x.metrics.totalPoolTvlUsd ? ' Raw two-sided TVL: ' + fmtUsd(x.metrics.totalPoolTvlUsd) + '.' : ''}${poolsEstimated(x.metrics) > 0 ? ' The ' + x.metrics.poolsCompositionVerified + ' largest pools are measured exactly; the other ' + poolsEstimated(x.metrics) + ' are counted at half their total value.' : ''}">ⓘ</span></span>
                   <span class="val ${covCls(cov)}">${fmtUsd(poolsUsd)}</span>
                 </div>
                 <div class="bn-track"><div class="bn-fill" style="width:${poolBarPct.toFixed(1)}%;background:${poolBarColor};"></div></div>
               </div>
-              <div class="dim" style="font-size:11.5px;">${poolsNote(x.metrics)} · seller-side only</div>
+              <div class="dim" style="font-size:11.5px;">${poolsNote(x.metrics)} · seller-side</div>
             </div>
           </div>
 
           <div class="surface-divider"></div>
 
           <div class="surface-subhead">
-            <span>Live Jupiter Exit Depth (${esc(card.asset.symbol)} → USDC)</span>
-            <span class="mono" style="font-weight:400;text-transform:none;">Executable quotes</span>
+            <span>Jupiter Sell Quotes (${esc(card.asset.symbol)} → USDC)</span>
           </div>
           ${jupLadderHtml}
 
-          <div class="clocks-inline">
-            <div class="clock-col">
-              <div class="ck">Solana DEX Exit</div>
-              <div class="cv">${esc(x.metrics.dexExitClock || '—')}</div>
-            </div>
-            <div class="clock-col">
-              <div class="ck">Issuer / Unstake Route</div>
-              <div class="cv">${esc(x.metrics.issuerRedemptionClock || 'Unverified on Solana')}</div>
-            </div>
+          <div class="dim" style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(226,236,228,0.06);font-size:12px;">
+            <span>DEX exit: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.dexExitClock || '—')}</strong></span>
+            <span>Issuer redeem: <strong style="color:var(--text);font-weight:500;">${esc(x.metrics.issuerRedemptionClock || 'Unverified')}</strong></span>
           </div>
         </div>
 
@@ -3458,7 +3453,7 @@
           </div>
           <div class="mono dim" id="depEquivLbl" style="font-size:11px;margin:-2px 0 8px;">≈ ${fmtExact(calcDepositUsd)}</div>
           <div class="sim-preset-row" id="depPresets"></div>
-          <div class="dim" style="font-size:11px;margin:-8px 0 14px;">Verdict evaluated for a ${fmtUsd(card.requestedSizeUsd)} exit.</div>
+          <div class="dim" style="font-size:11px;margin:-8px 0 14px;">Verdict sized for ${fmtUsd(card.requestedSizeUsd)} exit.</div>
 
           <div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
@@ -3514,18 +3509,20 @@
           </div>
 
           <div class="loop-exec-wrap">
-            <div class="loop-asset-row">
-              <span>Pay with</span>
-              <div class="loop-asset-pills" id="loopAssetPills">
-                <button type="button" class="loop-asset-pill ${loopDepositAsset === 'sol' ? 'active' : ''}" data-asset="sol" onclick="setLoopDepositAsset('sol')">SOL</button>
-                ${(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '').toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'borrow' ? 'active' : ''}" data-asset="borrow" onclick="setLoopDepositAsset('borrow')">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || 'Borrow')}</button>` : ''}
-                ${card.asset.symbol.toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'collateral' ? 'active' : ''}" data-asset="collateral" onclick="setLoopDepositAsset('collateral')">${esc(card.asset.symbol)}</button>` : ''}
+            ${card.routing !== 'BLOCKED' ? `
+              <div class="loop-asset-row">
+                <span>Pay with</span>
+                <div class="loop-asset-pills" id="loopAssetPills">
+                  <button type="button" class="loop-asset-pill ${loopDepositAsset === 'sol' ? 'active' : ''}" data-asset="sol" onclick="setLoopDepositAsset('sol')">SOL</button>
+                  ${(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || '').toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'borrow' ? 'active' : ''}" data-asset="borrow" onclick="setLoopDepositAsset('borrow')">${esc(selBorrow?.symbol || e.metrics.primaryBorrowSymbol || 'Borrow')}</button>` : ''}
+                  ${card.asset.symbol.toUpperCase() !== 'SOL' ? `<button type="button" class="loop-asset-pill ${loopDepositAsset === 'collateral' ? 'active' : ''}" data-asset="collateral" onclick="setLoopDepositAsset('collateral')">${esc(card.asset.symbol)}</button>` : ''}
+                </div>
               </div>
-            </div>
+            ` : ''}
             <button type="button" id="execLoopBtn" class="exec-loop-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}" onclick="onExecLoopClick()">
-              ${card.routing === 'BLOCKED' ? 'Execution Blocked by rebonka' : 'Build & Execute Kamino Loop'}
+              ${card.routing === 'BLOCKED' ? 'Looping Blocked by rebonka' : 'Build & Execute Kamino Loop'}
             </button>
-            <div class="sim-onchain-sub">Atomic Kamino Multiply (Flash Loan + Jupiter + Deposit/Borrow) · non-custodial</div>
+            ${card.routing !== 'BLOCKED' ? '<div class="sim-onchain-sub">Non-custodial · Kamino flash-loop via Jupiter</div>' : ''}
             <div id="loopExecOut"></div>
           </div>
 
@@ -3536,9 +3533,9 @@
               class="sim-onchain-btn ${card.routing === 'BLOCKED' ? 'is-blocked' : ''}"
               onclick="runOnchainSim(false)"
             >
-              ${card.routing === 'BLOCKED' ? 'Run Preflight Guardrail (Blocked)' : 'Simulate Preflight on Solana (0 SOL)'}
+              ${card.routing === 'BLOCKED' ? 'Test Block Guardrail (0 SOL)' : 'Simulate on Solana (0 SOL)'}
             </button>
-            <div class="sim-onchain-sub">Kamino RefreshReserve + Memo · read-only mainnet RPC</div>
+            <div class="sim-onchain-sub">Read-only mainnet check · 0 SOL spent</div>
             <div id="onchainSimOut"></div>
           </div>
         </div>
@@ -3853,7 +3850,7 @@
 
       if (blocked) {
         btn.disabled = true;
-        btn.textContent = 'Execution Blocked by rebonka';
+        btn.textContent = 'Looping Blocked by rebonka';
       } else if (loopExecState.loading) {
         btn.disabled = true;
         btn.textContent = isPlain ? 'Building Kamino Deposit tx…' : 'Building Kamino Flash-Loop tx…';
@@ -4022,7 +4019,7 @@
         btn.textContent = onchainSimState.loading
           ? 'Simulating on Solana mainnet…'
           : currentCard.routing === 'BLOCKED'
-            ? 'Run Preflight Guardrail (Blocked)'
+            ? 'Test Block Guardrail (0 SOL)'
             : 'Simulate on Solana (0 SOL)';
       }
 
