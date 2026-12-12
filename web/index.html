@@ -1309,6 +1309,33 @@
       background: var(--bg); color: var(--text); font: 11.5px/1.55 var(--mono);
       white-space: pre-wrap; word-break: break-word;
     }
+
+    /* Phone and tablet header. The rules near the top of this sheet are overridden by the base
+       .top-nav and .header-right rules that follow them, so the page was 579px wide at 390px. */
+    @media (max-width: 1020px) {
+      header { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+      .top-nav { justify-self: start; max-width: 100%; overflow-x: auto; }
+      .header-right { justify-self: start; flex-wrap: wrap; max-width: 100%; }
+    }
+    /* Touch targets: the small pills of the position panel were 22 to 28px tall. */
+    @media (max-width: 640px) {
+      .loop-asset-pill, .sim-preset-btn, .sim-tab, .preset-btn { min-height: 40px; }
+      .loop-asset-pill { padding-left: 14px; padding-right: 14px; }
+      .tf-btn { min-height: 36px; min-width: 44px; }
+      /* Header height on a phone: 235px before. The SOL and BTC prices are context, not navigation,
+         so they give way; the attribution and the wallet button share one row. */
+      header { gap: 10px; }
+      .header-right > .hdr-pill:first-child { display: none; }
+      .header-right { flex-wrap: nowrap; }
+      .header-right .hdr-pill, .wallet-btn { font-size: 11px; padding-left: 10px; padding-right: 10px; }
+      /* Positions toolbar: the address field kept its desktop width and pushed Refresh off screen. */
+      .pos-wallet-form { flex-wrap: wrap; width: 100%; }
+      .pos-wallet-form input { flex: 1 1 100%; min-width: 0; width: 100%; }
+    }
+    /* One primary action per panel: the preflight is the secondary one, so it reads quieter
+       than the build button above it. */
+    .sim-onchain-btn:not(.is-blocked) { background: transparent; border-color: var(--border-strong); color: var(--muted); }
+    .sim-onchain-btn:not(.is-blocked):hover:not(:disabled) { background: rgba(103, 179, 119, 0.1); color: #d6f0db; }
   </style>
 </head>
 <body>
@@ -1658,7 +1685,6 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" class="row-action" id="detailReplayBtn" style="padding:6px 12px;font-size:12px;">Open 90d Replay →</button>
-          <span class="mono dim" style="font-size:11px;">Powered by CoinGecko API</span>
         </div>
       </div>
 
@@ -2972,13 +2998,14 @@
           exitCls = 'c-red';
         } else if (!covering && posUsd > m.sizeUsd) {
           const pct = m.vsRefNavPct ?? -(m.priceImpactPct ?? 0);
-          exitVal = `>${fmtSigned(posUsd * (pct / 100))}`;
+          exitVal = `${pct > 0 ? '+' : ''}${pct}% or worse`;
           exitSub = `quoted up to ${fmtUsd(m.sizeUsd)}`;
           exitCls = 'c-amber';
         } else {
           const pct = m.vsRefNavPct ?? -(m.priceImpactPct ?? 0);
-          exitVal = fmtSigned(posUsd * (pct / 100));
-          exitSub = `${pct}% vs NAV`;
+          const exitUsd = posUsd * (pct / 100);
+          exitVal = `${pct > 0 ? '+' : ''}${pct}%`;
+          exitSub = Math.abs(exitUsd) < 1 ? 'under $1' : fmtSigned(exitUsd);
           exitCls = pct <= -5 ? 'c-red' : pct <= -1 ? 'c-amber' : 'c-green';
         }
       } else if (x.summedPoolsReserveUsd === 0) {
@@ -3057,7 +3084,7 @@
             <span class="v">${b != null ? b.toFixed(2) + '%' : '—'} <span class="dim">/ ${L <= 1 ? 'n/a' : beRate !== null ? beRate.toFixed(1) + '%' : '—'}</span></span>
           </div>
           <div class="sim-kv-row">
-            <span class="k">Est. exit cost (${fmtUsd(posUsd)})</span>
+            <span class="k">Exit vs NAV (${fmtUsd(posUsd)})</span>
             <span class="v ${exitCls}">${exitVal}${exitSub && exitVal !== 'No route' && exitVal !== 'No pool ($0)' && exitVal !== '—' ? ` <span class="dim">(${esc(exitSub)})</span>` : ''}</span>
           </div>
           <div class="sim-kv-row">
@@ -3348,6 +3375,7 @@
           </div>
           <div class="mono dim" id="depEquivLbl" style="font-size:11px;margin:-2px 0 8px;">≈ ${fmtExact(calcDepositUsd)}</div>
           <div class="sim-preset-row" id="depPresets"></div>
+          <div class="dim" style="font-size:11px;margin:-8px 0 14px;">Verdict evaluated for a ${fmtUsd(card.requestedSizeUsd)} exit.</div>
 
           <div>
             <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
