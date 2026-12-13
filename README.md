@@ -4,6 +4,7 @@
   <b>Yield tells you why to enter. rebonka tells you whether you can exit.</b><br/>
   <a href="https://rebonka-preview.fly.dev">Live app</a> ·
   <a href="https://rebonka-preview.fly.dev/app">Scanner</a> ·
+  <a href="https://rebonka-preview.fly.dev/docs#mcp">Hosted MCP</a> ·
   <a href="https://rebonka-preview.fly.dev/docs">Technical docs</a> ·
   <a href="config/thresholds.json">Thresholds</a>
 </p>
@@ -20,11 +21,12 @@ Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by Coin
 |---|---|
 | Repository | https://github.com/sb-bbl/rebonka |
 | Network | Solana mainnet. Scans and preflight checks are read only; a loop or a close is sent only after the user signs it in their own wallet |
-| Protocol covered | Kamino Lend: 53 markets, 78 collateral reserves of $100K or more, 65 unique mints |
+| Protocol covered | Kamino Lend: 53 markets, 75 collateral reserves of $100K or more (~$1.16B monitored) |
 | Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
 | Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
-| Tests | [`src/engine/`](src/engine): gates, preflight, loop builder and positions, the watcher, plus the MCP server in [`src/mcp/`](src/mcp), 38 passing |
-| Live app | https://rebonka-preview.fly.dev |
+| Tests | [`src/engine/`](src/engine) & [`src/mcp/`](src/mcp): gates, preflight, loop builder, positions, watcher, stdio & Streamable HTTP MCP, **40 passing** |
+| Live app | https://rebonka-preview.fly.dev (public, no login required) |
+| Hosted MCP | `https://rebonka-preview.fly.dev/mcp` (Streamable HTTP JSON-RPC 2.0, read-only) |
 | Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
 
 ## At a glance
@@ -211,9 +213,9 @@ flowchart LR
 | [`src/engine/`](src/engine) | `scanner`, `gates`, `math`, `replay`, `chains`, `simulate` (preflight), `loop` (Kamino Multiply builder), `positions`, `watch` (verdict changes between scans), and the tests |
 | [`src/receipts/`](src/receipts) | Receipt recorder |
 | [`src/cli/`](src/cli) | `scan`, `replay`, `simulate` and `watch` commands |
-| [`src/mcp/`](src/mcp) | MCP server over stdio with four read-only tools, no dependencies |
-| [`src/server/ui-server.ts`](src/server/ui-server.ts) | HTTP server with no dependencies: pages, JSON API, rate limit |
-| [`web/`](web) | `landing.html`, `index.html` (scanner), `docs.html`. Plain HTML, no build step |
+| [`src/mcp/`](src/mcp) | Zero-dependency MCP server over stdio (`pnpm -s mcp`) and Streamable HTTP (`POST /mcp`) with four read-only tools |
+| [`src/server/ui-server.ts`](src/server/ui-server.ts) | Zero-dependency HTTP server: pages, JSON API, hosted `/mcp`, background watcher (`GET /api/alerts`), rate limit |
+| [`web/`](web) | `landing.html`, `index.html` (scanner, positions, 90d history), `docs.html`, `favicon.svg`. Plain HTML, no build step |
 
 ## From verdict to transaction
 
@@ -228,7 +230,7 @@ The verdict decides what the app will build. Three steps, each one stricter than
 The **Positions** page reads the Kamino obligations of a wallet, shows each one beside the verdict of its market, and builds the transaction that closes or unwinds it.
 
 <p align="center">
-  <img src="docs/media/loop.png" alt="The syrupUSDC market page, verdict Watch: sell quotes at $10K, $100K and $1M, five borrow reserves, and a position panel with the safe maximum deposit, the button that builds the Kamino loop and the button that simulates on Solana." width="820" />
+  <img src="docs/media/loop.png" alt="The syrupUSDC market page showing 3-gate Exit findings, 90-day borrow rate history, Safe Cap ($279.9K), Kamino Multiply loop builder, and a live 0-SOL mainnet preflight simulation with slot number, compute units, and Kamino oracle prices." width="820" />
 </p>
 
 Code: [`src/engine/simulate.ts`](src/engine/simulate.ts), [`src/engine/loop.ts`](src/engine/loop.ts), [`src/engine/positions.ts`](src/engine/positions.ts).
@@ -244,7 +246,27 @@ rebonka runs as an MCP server, so an agent can ask for the verdict before it bui
 | `preflight` | `depositUsd`, plus `cardId` or `symbol`; optional `leverage`, `borrowReserve` | Safe maximum deposit, expected net APY and exit cost, and the result of `simulateTransaction` on mainnet. A blocked reserve is refused with the reason |
 | `recent_changes` | optional `limit`, `onlyWorse` | Reserves whose verdict changed between scans, newest first, from the watcher log |
 
-Run a scan first, then register the server in an MCP client:
+**Option 1 — Hosted HTTP MCP (zero setup):** point any Streamable HTTP MCP client directly at `https://rebonka-preview.fly.dev/mcp`:
+
+```json
+{
+  "mcpServers": {
+    "rebonka": {
+      "url": "https://rebonka-preview.fly.dev/mcp"
+    }
+  }
+}
+```
+
+Quick smoke test from any terminal:
+
+```bash
+curl -s -X POST https://rebonka-preview.fly.dev/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"preflight","arguments":{"symbol":"ONyc","depositUsd":100000}}}'
+```
+
+**Option 2 — Local stdio MCP (Claude Desktop / Cursor):** run a scan first, then register the stdio server:
 
 ```json
 {
@@ -258,11 +280,11 @@ Run a scan first, then register the server in an MCP client:
 }
 ```
 
-Code: [`src/mcp/server.ts`](src/mcp/server.ts), [`src/mcp/tools.ts`](src/mcp/tools.ts).
+Code: [`src/mcp/server.ts`](src/mcp/server.ts), [`src/mcp/http.ts`](src/mcp/http.ts), [`src/mcp/tools.ts`](src/mcp/tools.ts).
 
 ### It keeps watching
 
-`pnpm watch` rescans every 30 minutes with no one at the keyboard, compares each verdict with the previous scan, and appends every change to `out/alerts.jsonl`: the reserve, the verdict before and after, the three gates, and whether the move is stricter. Stricter moves are listed first. An agent reads the same log through `recent_changes`.
+`pnpm watch` rescans on a schedule with no one at the keyboard (and runs automatically in the background on `rebonka-preview.fly.dev` every 45 minutes via `WATCH_INTERVAL_MIN`), compares each verdict with the previous scan, and appends every change to `out/alerts.jsonl`: the reserve, the verdict before and after, the three gates, and whether the move is stricter. Stricter moves are listed first. Agents read the same log via MCP `recent_changes` or `GET /api/alerts`.
 
 ```text
 CHANGED  sUSDai (sUSDai Market): HUMAN_REVIEW -> BLOCKED (stricter)
@@ -283,18 +305,20 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 8. Optional, with a wallet: connect it, build a loop on a market that is not blocked, and review the transaction before signing. **Positions** then lists it with a close button.
 
 <p align="center">
-  <img src="docs/media/scanner.png" alt="The scanner: four featured assets and the table of 78 Kamino collateral reserves with verdict, collateral, exit pools and exit coverage." width="820" />
+  <img src="docs/media/scanner.png" alt="The scanner: macro protocol risk strip ($1.16B monitored), Top 4 Ready Loops ranked by net loop APY, full Kamino markets table with inline exit coverage bars, and bottom-pinned MCP dock." width="820" />
 </p>
 
 <p align="center">
-  <img src="docs/media/market.png" alt="The ONyc market page: blocked. Collateral, free borrow liquidity, exit coverage, sell quotes at three sizes, the borrow reserves of the market, and a position panel where execution is blocked." width="820" />
+  <img src="docs/media/market.png" alt="The ONyc market page: blocked ($148.92M collateral, $0 free to borrow, 1.4% exit coverage, $1M Jupiter sell untradable, and looping blocked in the position simulator)." width="820" />
 </p>
 
 | Screen | Address | What it is for |
 |---|---|---|
 | Landing | `/` | What rebonka checks, with the totals of the last scan |
-| Scanner | `/app` | All reserves, filters, the page of each market, the simulators and the 90-day replay |
-| Technical docs | `/docs` | Verdict rule, thresholds, definitions, endpoints, commands |
+| Scanner | `/app` | Macro risk strip, Top 4 Ready Loops, all reserves, filters, market pages, simulators and 90-day History |
+| Technical docs | `/docs`, `/docs#mcp` | Verdict rule, thresholds, definitions, endpoints, MCP setup, commands |
+| Hosted MCP | `POST /mcp`, `GET /mcp` | Streamable HTTP JSON-RPC 2.0 MCP endpoint (`list_markets`, `get_card`, `preflight`, `recent_changes`) |
+| Watcher alerts | `GET /api/alerts` | Live autonomous watcher status and newest-first verdict-flip timeline |
 | Leaderboard JSON | `/api/leaderboard` | The scan as data |
 | Card JSON | `/api/cards/:cardId` | One card with gates, metrics and receipts |
 | Positions | `/app?tab=positions` | Kamino positions of a wallet beside the verdict of each market |
@@ -355,6 +379,7 @@ pnpm build && pnpm start             # compiled server
 | `SOLANA_RPC_URL` | Defaults to the public mainnet endpoint |
 | `KAMINO_API_BASE_URL`, `JUPITER_API_BASE_URL`, `JUPITER_API_KEY` | Optional overrides |
 | `REBONKA_FEE_WALLET`, `REBONKA_FEE_BPS`, `REBONKA_KAMINO_REFERRER` | Optional integrator fee on loops. Off by default (`0`) |
+| `WATCH_INTERVAL_MIN` | Optional background watcher interval in minutes (set to `45` on Fly.io) |
 | `UI_AUTH_USER`, `UI_AUTH_PASS` | Optional Basic Auth for a private deployment. `/healthz` stays open |
 
 `.env`, `out/` and `receipts/` are ignored by git.
