@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AccountRole } from '@solana/kit';
+import { AccountRole, address, Instruction } from '@solana/kit';
 import { ReceiptRecorder } from '../receipts/recorder.js';
 import {
   buildKaminoLoopTransaction,
   buildKitMemoInstruction,
+  filterRedundantJupSetupIxs,
   jupInstructionToKit,
+  stripAndHoistAtaIxsFromFlashLoop,
   summarizeSimError,
 } from './loop.js';
 import { FeasibilityCard } from './types.js';
@@ -194,6 +196,77 @@ test('buildKitMemoInstruction and summarizeSimError work deterministically', () 
   const memo = buildKitMemoInstruction('rebonka:v1:PST:HUMAN_REVIEW');
   assert.equal(Buffer.from(memo.data ?? []).toString('utf8'), 'rebonka:v1:PST:HUMAN_REVIEW');
   assert.match(summarizeSimError({ InstructionError: [4, { Custom: 3007 }] }, ['owner_user_metadata']) ?? '', /First-time Kamino wallet/);
+  assert.match(summarizeSimError({ InstructionError: [0, { Custom: 3012 }] }, ['Error Code: AccountNotInitialized'], false, true) ?? '', /First-time Kamino wallet/);
   assert.match(summarizeSimError({ InstructionError: [2, { Custom: 1 }] }, ['Error: insufficient funds']) ?? '', /enough token balance/);
   assert.equal(summarizeSimError(null, []), null);
+});
+
+test('filterRedundantJupSetupIxs strips duplicate ComputeBudget and managed-mint ATA ixs', () => {
+  const collMint = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
+  const debtMint = '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo';
+  const midMint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+  const mkAta = (mint: string) => ({
+    programId: 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
+    accounts: [
+      { pubkey: '11111111111111111111111111111111', isSigner: true, isWritable: true },
+      { pubkey: 'Hf4vXacUu3RMMvjwY2YfoSSDS3rhf3QsxHV2SqdF6266', isSigner: false, isWritable: true },
+      { pubkey: '11111111111111111111111111111111', isSigner: false, isWritable: false },
+      { pubkey: mint, isSigner: false, isWritable: false },
+    ],
+    data: 'AQ==',
+  });
+  const kept = filterRedundantJupSetupIxs(
+    [
+      { programId: 'ComputeBudget111111111111111111111111111111', accounts: [], data: 'AQ==' },
+      mkAta(collMint),
+      mkAta(midMint),
+      mkAta(debtMint),
+    ],
+    [collMint, debtMint],
+  );
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].accounts[3].pubkey, midMint);
+});
+
+test('stripAndHoistAtaIxsFromFlashLoop removes pre-borrow ATAs and shifts FlashRepay borrowInstructionIndex', () => {
+  const KLEND = address('KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD');
+  const ATOKEN = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
+  const CB = address('ComputeBudget111111111111111111111111111111');
+  const ata1 = address('Hf4vXacUu3RMMvjwY2YfoSSDS3rhf3QsxHV2SqdF6266');
+  const ata2 = address('5N9eKp25DGHLwSDXe4GrXg1ZHXGMXmvVZg4FYTrx8mpc');
+  const owner = address('5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9');
+
+  const mkAtaIx = (ata: ReturnType<typeof address>): Instruction => ({
+    programAddress: ATOKEN,
+    accounts: [
+      { address: owner, role: AccountRole.WRITABLE_SIGNER },
+      { address: ata, role: AccountRole.WRITABLE },
+    ],
+    data: new Uint8Array([1]),
+  });
+
+  // FlashBorrow at index 3 (after 1 compute budget + 2 ATAs); FlashRepay encodes borrowInstructionIndex = 3 at byte 16
+  const flashBorrowData = new Uint8Array([135, 231, 52, 167, 7, 52, 212, 193, 1, 0, 0, 0, 0, 0, 0, 0]);
+  const flashRepayData = new Uint8Array([185, 117, 0, 203, 96, 245, 180, 186, 1, 0, 0, 0, 0, 0, 0, 0, 3]);
+  const ixs: Instruction[] = [
+    { programAddress: CB, accounts: [], data: new Uint8Array([2, 0, 0, 0, 0]) },
+    mkAtaIx(ata1),
+    mkAtaIx(ata2),
+    { programAddress: KLEND, accounts: [], data: flashBorrowData },
+    { programAddress: KLEND, accounts: [], data: flashRepayData },
+  ];
+
+  // ata1 already exists on-chain, ata2 gets hoisted to Step 1
+  const res = stripAndHoistAtaIxsFromFlashLoop(ixs, {
+    existingAtas: new Set([ata1]),
+    hoistAllRemaining: true,
+  });
+  assert.equal(res.removedCount, 2);
+  assert.equal(res.hoistedAtaIxs.length, 1);
+  assert.equal(res.hoistedAtaIxs[0].accounts?.[1]?.address, ata2);
+  assert.equal(res.loopIxs.length, 3);
+  // FlashBorrow is now at index 1, so FlashRepay byte 16 must be updated from 3 -> 1
+  assert.equal((res.loopIxs[2].data as Uint8Array)[16], 1);
+  // Original array's buffer must not be mutated
+  assert.equal(flashRepayData[16], 3);
 });

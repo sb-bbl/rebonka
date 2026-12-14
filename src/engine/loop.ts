@@ -217,6 +217,140 @@ export function buildKitMemoInstruction(memoText: string): Instruction {
   };
 }
 
+const ASSOCIATED_TOKEN_PROGRAM_ID = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
+const FLASH_BORROW_DISCRIMINATOR = new Uint8Array([135, 231, 52, 167, 7, 52, 212, 193]);
+const FLASH_REPAY_DISCRIMINATOR = new Uint8Array([185, 117, 0, 203, 96, 245, 180, 186]);
+
+function hasDiscriminator(data: Uint8Array | undefined, disc: Uint8Array): boolean {
+  if (!data || data.length < disc.length) return false;
+  for (let i = 0; i < disc.length; i++) {
+    if (data[i] !== disc[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Strips selected Associated Token Account creation instructions positioned strictly before
+ * Kamino's FlashBorrowReserveLiquidity and updates the u8 `borrowInstructionIndex` (byte 16)
+ * inside every FlashRepayReserveLiquidity instruction so the on-chain flash-loan index check
+ * remains exact. Returns both the compacted loop instruction list and the hoisted ATA ixs.
+ */
+export function stripAndHoistAtaIxsFromFlashLoop(
+  ixs: Instruction[],
+  opts: { existingAtas?: ReadonlySet<string>; hoistAllRemaining?: boolean },
+): { loopIxs: Instruction[]; hoistedAtaIxs: Instruction[]; removedCount: number } {
+  const borrowIdx = ixs.findIndex(
+    (ix) => ix.programAddress === KLEND_PROGRAM_ID && hasDiscriminator(ix.data as Uint8Array | undefined, FLASH_BORROW_DISCRIMINATOR),
+  );
+  if (borrowIdx <= 0) {
+    return { loopIxs: ixs, hoistedAtaIxs: [], removedCount: 0 };
+  }
+
+  const existing = opts.existingAtas ?? new Set<string>();
+  const hoistAll = Boolean(opts.hoistAllRemaining);
+  const loopIxs: Instruction[] = [];
+  const hoistedAtaIxs: Instruction[] = [];
+  let removedBeforeBorrow = 0;
+
+  for (let i = 0; i < ixs.length; i++) {
+    const ix = ixs[i];
+    const isPreBorrowAta = i < borrowIdx && ix.programAddress === ASSOCIATED_TOKEN_PROGRAM_ID;
+    if (isPreBorrowAta) {
+      const ataAddr = ix.accounts?.[1]?.address;
+      if (ataAddr && existing.has(ataAddr)) {
+        removedBeforeBorrow++;
+        continue;
+      }
+      if (hoistAll) {
+        hoistedAtaIxs.push(ix);
+        removedBeforeBorrow++;
+        continue;
+      }
+    }
+    loopIxs.push(ix);
+  }
+
+  if (removedBeforeBorrow === 0) {
+    return { loopIxs: ixs, hoistedAtaIxs: [], removedCount: 0 };
+  }
+
+  const newBorrowIdx = borrowIdx - removedBeforeBorrow;
+  if (
+    newBorrowIdx < 0 ||
+    newBorrowIdx >= loopIxs.length ||
+    !hasDiscriminator(loopIxs[newBorrowIdx].data as Uint8Array | undefined, FLASH_BORROW_DISCRIMINATOR)
+  ) {
+    // Safety guard: never emit an inconsistent flash-loan index.
+    return { loopIxs: ixs, hoistedAtaIxs: [], removedCount: 0 };
+  }
+
+  const adjusted = loopIxs.map((ix) => {
+    const data = ix.data as Uint8Array | undefined;
+    if (
+      ix.programAddress === KLEND_PROGRAM_ID &&
+      data &&
+      data.length === 17 &&
+      hasDiscriminator(data, FLASH_REPAY_DISCRIMINATOR)
+    ) {
+      const patched = new Uint8Array(data);
+      patched[16] = newBorrowIdx;
+      return { ...ix, data: patched } as Instruction;
+    }
+    return ix;
+  });
+
+  return { loopIxs: adjusted, hoistedAtaIxs, removedCount: removedBeforeBorrow };
+}
+
+async function fetchExistingAccountsSet(rpcUrl: string, pubkeys: string[]): Promise<Set<string>> {
+  const unique = [...new Set(pubkeys.filter(Boolean))];
+  if (unique.length === 0) return new Set();
+  try {
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getMultipleAccounts',
+        params: [unique, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }],
+      }),
+    });
+    const json = (await res.json()) as { result?: { value?: Array<unknown | null> } };
+    const values = json.result?.value ?? [];
+    const out = new Set<string>();
+    for (let i = 0; i < unique.length; i++) {
+      if (values[i] !== null && values[i] !== undefined) out.add(unique[i]);
+    }
+    return out;
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Strips Jupiter setup instructions that duplicate work Kamino SDK and our ComputeBudget
+ * wrapper already perform:
+ *  - ComputeBudget instructions (we pass explicit budgetAndPriorityFeeIxs to klend-sdk)
+ *  - Associated Token Account creations for collMint / debtMint (klend-sdk already creates both
+ *    idempotently before the swap, and duplicate ATA instructions bloat v0 tx size past 1232 B)
+ * Keeps any setup instruction for intermediate-hop mints or non-ATA programs.
+ */
+export function filterRedundantJupSetupIxs(
+  setupIxs: JupInstructionWire[],
+  managedMints: readonly string[],
+): JupInstructionWire[] {
+  const managed = new Set(managedMints);
+  return setupIxs.filter((ix) => {
+    if (ix.programId === COMPUTE_BUDGET_PROGRAM_ID) return false;
+    if (ix.programId === ASSOCIATED_TOKEN_PROGRAM_ID) {
+      const mintPubkey = ix.accounts?.[3]?.pubkey;
+      if (mintPubkey && managed.has(mintPubkey)) return false;
+    }
+    return true;
+  });
+}
+
 export function isJupiterInsufficientFunds(err: unknown, logs: string[]): boolean {
   const text = logs.join('\n');
   if (text.includes('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4') && text.includes('0x1788')) {
@@ -226,9 +360,15 @@ export function isJupiterInsufficientFunds(err: unknown, logs: string[]): boolea
   return s.includes('"Custom":6024') && text.includes('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4');
 }
 
-export function summarizeSimError(err: unknown, logs: string[], hasPrecedingSwap = false): string | null {
+export function summarizeSimError(
+  err: unknown,
+  logs: string[],
+  hasPrecedingSwap = false,
+  hasPrecedingSetup = false,
+): string | null {
   if (err === null || err === undefined) return null;
   const text = logs.join('\n');
+  const errStr = JSON.stringify(err ?? '');
   const borrowLine = logs.find((l) => l.includes('cannot exceed maximum borrow value'));
   if (borrowLine) {
     return borrowLine.replace(/^Program log:\s*/, '') + ' (borrow factor reduces effective max leverage — try lowering leverage).';
@@ -243,8 +383,12 @@ export function summarizeSimError(err: unknown, logs: string[], hasPrecedingSwap
       : 'Wallet does not hold enough token balance for this deposit amount (simulation ran against live on-chain balance).';
   }
   const anchorMsg = text.match(/Error Message:\s*([^\n]+)/);
-  if (text.includes('owner_user_metadata') || text.includes('AccountOwnedByWrongProgram')) {
-    return 'First-time Kamino wallet: Transaction 1 initializes your Kamino account; Transaction 2 will pass immediately after Step 1 confirms.';
+  if (
+    text.includes('owner_user_metadata') ||
+    text.includes('AccountOwnedByWrongProgram') ||
+    (hasPrecedingSetup && (text.includes('AccountNotInitialized') || errStr.includes('"Custom":3012')))
+  ) {
+    return 'First-time Kamino wallet: Step 1 initializes your Kamino account and token accounts; the flash-loop passes once Step 1 confirms.';
   }
   if (text.includes('InvalidAccountForFee') || text.includes('AccountNotFound')) {
     return 'Connected wallet needs a small SOL balance (~0.05 SOL) for transaction fees and Kamino Obligation rent.';
@@ -255,7 +399,7 @@ export function summarizeSimError(err: unknown, logs: string[], hasPrecedingSwap
   if (anchorMsg && anchorMsg[1]) {
     return `Kamino rejected transaction: ${anchorMsg[1].trim()}`;
   }
-  return `Solana simulation returned ${JSON.stringify(err)}`;
+  return `Solana simulation returned ${errStr}`;
 }
 
 function isFatalSimulationError(
@@ -266,6 +410,7 @@ function isFatalSimulationError(
 ): boolean {
   if (err === null || err === undefined) return false;
   const text = logs.join('\n');
+  const errStr = JSON.stringify(err ?? '');
   if (
     hasPrecedingSwap &&
     (text.includes('insufficient funds') ||
@@ -274,8 +419,14 @@ function isFatalSimulationError(
   ) {
     return false; // Expected before Step 1 swap actually runs on-chain
   }
-  if (hasPrecedingSetup && (text.includes('owner_user_metadata') || text.includes('AccountOwnedByWrongProgram'))) {
-    return false; // Expected before Step 1 initUserMetadata actually runs on-chain
+  if (
+    hasPrecedingSetup &&
+    (text.includes('owner_user_metadata') ||
+      text.includes('AccountOwnedByWrongProgram') ||
+      text.includes('AccountNotInitialized') ||
+      errStr.includes('"Custom":3012'))
+  ) {
+    return false; // Expected before Step 1 Kamino account / ATA setup runs on-chain
   }
   return true;
 }
@@ -951,7 +1102,9 @@ export async function buildKaminoLoopTransaction(input: BuildLoopTxInput): Promi
     if (!res.ok || !body.swapInstruction) {
       throw new Error(`Jupiter swap-instructions failed: ${body.error ?? JSON.stringify(body)}`);
     }
-    const preActionIxs = (body.setupInstructions ?? []).map(jupInstructionToKit);
+    const preActionIxs = filterRedundantJupSetupIxs(body.setupInstructions ?? [], [collMint, debtMint]).map(
+      jupInstructionToKit,
+    );
     const swapIxs = [jupInstructionToKit(body.swapInstruction)];
     if (body.cleanupInstruction) swapIxs.push(jupInstructionToKit(body.cleanupInstruction));
     const lutAddrs = (body.addressLookupTableAddresses ?? []).map((a) => address(a));
@@ -1007,39 +1160,9 @@ export async function buildKaminoLoopTransaction(input: BuildLoopTxInput): Promi
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
   const transactions: LoopTxBundleItem[] = [];
 
-  // Optional Step 1: one-time Kamino UserMetadata + LUT setup tx for brand-new Kamino wallets
-  if (needsKaminoAccountSetup) {
-    const setupMsg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(owner, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
-      (m) => appendTransactionMessageInstructions(setupFlat, m),
-    );
-    const setupCompiled = compileTransaction(setupMsg);
-    const setupBase64 = getBase64EncodedWireTransaction(setupCompiled);
-    const setupBytes = Buffer.from(setupBase64, 'base64');
-    const setupSim = await rpcSimulateBase64(rpcUrl, setupBase64);
-    transactions.push({
-      kind: 'setup_kamino_account',
-      label: 'Step 1/2: Initialize Kamino Account (one-time)',
-      txBase64: setupBase64,
-      txSizeBytes: setupBytes.length,
-      txSha256: crypto.createHash('sha256').update(setupBytes).digest('hex'),
-      instructionCount: setupFlat.length,
-      lookupTableCount: 0,
-      simulation: {
-        ...setupSim,
-        errSummary: summarizeSimError(setupSim.err, setupSim.logs),
-        fatal: setupSim.err !== null,
-      },
-    });
-  }
-
-  if (solSwapTxItem) {
-    transactions.push(solSwapTxItem);
-  }
-
-  // Main atomic Flash-Loop tx — append SPL Memo if it still fits within Solana's 1232-byte MTU
+  // Main atomic Flash-Loop tx — check if it fits within Solana's 1232-byte MTU.
+  // If oversized, first drop already-initialized ATAs; if a Kamino account setup step already
+  // runs first, hoist remaining uninitialized ATAs into Step 1 and reindex FlashRepay exactly.
   const compileWithIxs = (ixs: Instruction[]) => {
     const msg = pipe(
       createTransactionMessage({ version: 0 }),
@@ -1054,14 +1177,69 @@ export async function buildKaminoLoopTransaction(input: BuildLoopTxInput): Promi
     return { txBase64, txBytes, instructionCount: ixs.length };
   };
 
-  let finalTx = compileWithIxs([...best.ixs, buildKitMemoInstruction(memoText)]);
+  let loopIxsCandidate: Instruction[] = best.ixs;
+  let hoistedSetupAtas: Instruction[] = [];
+
+  let finalTx = compileWithIxs([...loopIxsCandidate, buildKitMemoInstruction(memoText)]);
   if (finalTx.txBytes.length > MAX_SOLANA_TX_BYTES) {
-    finalTx = compileWithIxs(best.ixs);
+    finalTx = compileWithIxs(loopIxsCandidate);
+  }
+  if (finalTx.txBytes.length > MAX_SOLANA_TX_BYTES) {
+    const preAtaAddrs = loopIxsCandidate
+      .filter((ix) => ix.programAddress === ASSOCIATED_TOKEN_PROGRAM_ID)
+      .map((ix) => ix.accounts?.[1]?.address)
+      .filter((a): a is Address => Boolean(a));
+    const existingAtas = await fetchExistingAccountsSet(rpcUrl, preAtaAddrs);
+    const compacted = stripAndHoistAtaIxsFromFlashLoop(loopIxsCandidate, {
+      existingAtas,
+      hoistAllRemaining: needsKaminoAccountSetup,
+    });
+    if (compacted.removedCount > 0) {
+      loopIxsCandidate = compacted.loopIxs;
+      hoistedSetupAtas = compacted.hoistedAtaIxs;
+      finalTx = compileWithIxs([...loopIxsCandidate, buildKitMemoInstruction(memoText)]);
+      if (finalTx.txBytes.length > MAX_SOLANA_TX_BYTES) {
+        finalTx = compileWithIxs(loopIxsCandidate);
+      }
+    }
   }
   if (finalTx.txBytes.length > MAX_SOLANA_TX_BYTES) {
     throw new Error(
       `Compiled loop transaction is ${finalTx.txBytes.length} bytes (exceeds Solana 1232-byte limit). Try a different borrow reserve or lower swap complexity.`,
     );
+  }
+
+  // Optional Step 1: one-time Kamino UserMetadata + LUT (+ any hoisted ATA) setup tx for new wallets
+  if (needsKaminoAccountSetup) {
+    const fullSetupIxs = [...setupFlat, ...hoistedSetupAtas];
+    const setupMsg = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(owner, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
+      (m) => appendTransactionMessageInstructions(fullSetupIxs, m),
+    );
+    const setupCompiled = compileTransaction(setupMsg);
+    const setupBase64 = getBase64EncodedWireTransaction(setupCompiled);
+    const setupBytes = Buffer.from(setupBase64, 'base64');
+    const setupSim = await rpcSimulateBase64(rpcUrl, setupBase64);
+    transactions.push({
+      kind: 'setup_kamino_account',
+      label: 'Step 1/2: Initialize Kamino Account (one-time)',
+      txBase64: setupBase64,
+      txSizeBytes: setupBytes.length,
+      txSha256: crypto.createHash('sha256').update(setupBytes).digest('hex'),
+      instructionCount: fullSetupIxs.length,
+      lookupTableCount: 0,
+      simulation: {
+        ...setupSim,
+        errSummary: summarizeSimError(setupSim.err, setupSim.logs),
+        fatal: setupSim.err !== null,
+      },
+    });
+  }
+
+  if (solSwapTxItem) {
+    transactions.push(solSwapTxItem);
   }
 
   const loopSim = await rpcSimulateBase64(rpcUrl, finalTx.txBase64);
@@ -1102,7 +1280,7 @@ export async function buildKaminoLoopTransaction(input: BuildLoopTxInput): Promi
     lookupTableCount: Object.keys(lutMap).length,
     simulation: {
       ...loopSim,
-      errSummary: summarizeSimError(loopSim.err, loopSim.logs, Boolean(solSwapTxItem)),
+      errSummary: summarizeSimError(loopSim.err, loopSim.logs, Boolean(solSwapTxItem), needsKaminoAccountSetup),
       fatal: isFatalSimulationError(loopSim.err, loopSim.logs, Boolean(solSwapTxItem), needsKaminoAccountSetup),
     },
   });
@@ -1475,7 +1653,9 @@ export async function buildKaminoClosePositionTransaction(
     if (!res.ok || !body.swapInstruction) {
       throw new Error(`Jupiter unwind swap-instructions failed: ${body.error ?? JSON.stringify(body)}`);
     }
-    const preActionIxs = (body.setupInstructions ?? []).map(jupInstructionToKit);
+    const preActionIxs = filterRedundantJupSetupIxs(body.setupInstructions ?? [], [collMint, debtMint]).map(
+      jupInstructionToKit,
+    );
     const swapIxs = [jupInstructionToKit(body.swapInstruction)];
     if (body.cleanupInstruction) swapIxs.push(jupInstructionToKit(body.cleanupInstruction));
     const lutAddrs = (body.addressLookupTableAddresses ?? []).map((a) => address(a));
