@@ -374,13 +374,17 @@ export function summarizeSimError(
     return borrowLine.replace(/^Program log:\s*/, '') + ' (borrow factor reduces effective max leverage — try lowering leverage).';
   }
   if (
+    text.includes('insufficient lamports') ||
     text.includes('insufficient funds') ||
     text.includes('InsufficientFunds') ||
-    isJupiterInsufficientFunds(err, logs)
+    isJupiterInsufficientFunds(err, logs) ||
+    (!hasPrecedingSwap && errStr.includes('"Custom":1'))
   ) {
     return hasPrecedingSwap
       ? 'Expected before Step 1: Step 1 swaps your SOL first; Step 2 will pass once Step 1 confirms on Solana.'
-      : 'Wallet does not hold enough token balance for this deposit amount (simulation ran against live on-chain balance).';
+      : text.includes('insufficient lamports')
+        ? 'Wallet does not hold enough SOL for this deposit amount (simulation ran against live on-chain balance).'
+        : 'Wallet does not hold enough SOL / token balance for this deposit amount (simulation ran against live on-chain balance).';
   }
   const anchorMsg = text.match(/Error Message:\s*([^\n]+)/);
   if (

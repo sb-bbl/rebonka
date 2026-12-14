@@ -197,7 +197,8 @@ test('buildKitMemoInstruction and summarizeSimError work deterministically', () 
   assert.equal(Buffer.from(memo.data ?? []).toString('utf8'), 'rebonka:v1:PST:HUMAN_REVIEW');
   assert.match(summarizeSimError({ InstructionError: [4, { Custom: 3007 }] }, ['owner_user_metadata']) ?? '', /First-time Kamino wallet/);
   assert.match(summarizeSimError({ InstructionError: [0, { Custom: 3012 }] }, ['Error Code: AccountNotInitialized'], false, true) ?? '', /First-time Kamino wallet/);
-  assert.match(summarizeSimError({ InstructionError: [2, { Custom: 1 }] }, ['Error: insufficient funds']) ?? '', /enough token balance/);
+  assert.match(summarizeSimError({ InstructionError: [2, { Custom: 1 }] }, ['Error: insufficient funds']) ?? '', /enough SOL \/ token balance/);
+  assert.match(summarizeSimError({ InstructionError: [3, { Custom: 1 }] }, ['Transfer: insufficient lamports 240000000, need 10000000000']) ?? '', /enough SOL for this deposit/);
   assert.equal(summarizeSimError(null, []), null);
 });
 
