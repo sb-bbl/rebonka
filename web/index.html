@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <title>rebonka · Kamino Exit Feasibility</title>
+  <meta name="description" content="Check the exit before you enter: three deterministic gates on every Kamino collateral market on Solana. Powered by CoinGecko API." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="rebonka · Kamino exit feasibility scanner" />
+  <meta property="og:description" content="Check the exit before you enter: three deterministic gates on every Kamino collateral market on Solana. Powered by CoinGecko API." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/sb-bbl/rebonka/main/docs/media/landing.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1638,7 +1644,7 @@
       <div class="macro-strip" id="macroStrip"></div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;gap:12px;flex-wrap:wrap;">
-        <span style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);">Top Ready Loops · ≥$5M Collateral · Ranked by Net Loop APY</span>
+        <span style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:0.08em;color:var(--dim);">Top Loops for Review · ≥$5M Collateral · Ranked by Net Loop APY</span>
       </div>
       <!-- 4 BACKYARD-STYLE SPLIT SHOWCASE CARDS (DYNAMIC TOP READY LOOPS) -->
       <div class="featured-grid" id="featuredCards"></div>
@@ -1649,7 +1655,7 @@
           <div class="table-top-row">
             <div class="status-seg" id="statusSeg">
               <button type="button" class="status-seg-btn active" data-qstatus="ALL" onclick="setQuickStatus('ALL')">All <span class="seg-cnt" id="segCntAll">0</span></button>
-              <button type="button" class="status-seg-btn" data-qstatus="HUMAN_REVIEW" onclick="setQuickStatus('HUMAN_REVIEW')">Ready <span class="seg-cnt" id="segCntReady">0</span></button>
+              <button type="button" class="status-seg-btn" data-qstatus="HUMAN_REVIEW" onclick="setQuickStatus('HUMAN_REVIEW')">For review <span class="seg-cnt" id="segCntReady">0</span></button>
               <button type="button" class="status-seg-btn seg-watch" data-qstatus="WATCH" onclick="setQuickStatus('WATCH')">Watch <span class="seg-cnt" id="segCntWatch">0</span></button>
               <button type="button" class="status-seg-btn seg-blocked" data-qstatus="BLOCKED" onclick="setQuickStatus('BLOCKED')">Blocked <span class="seg-cnt" id="segCntBlocked">0</span></button>
             </div>
@@ -1669,7 +1675,7 @@
                   Status <span class="dd-count" id="statusDdCount">All</span> ▾
                 </button>
                 <div class="dd-menu" id="menuStatusDd" hidden>
-                  <div class="dd-item"><label><input type="checkbox" data-fstatus="HUMAN_REVIEW" checked /> Ready</label><span class="mono dim" id="cntReady">0</span></div>
+                  <div class="dd-item"><label><input type="checkbox" data-fstatus="HUMAN_REVIEW" checked /> For review</label><span class="mono dim" id="cntReady">0</span></div>
                   <div class="dd-item"><label><input type="checkbox" data-fstatus="WATCH" checked /> Watch</label><span class="mono dim" id="cntWatch">0</span></div>
                   <div class="dd-item"><label><input type="checkbox" data-fstatus="BLOCKED" checked /> Blocked</label><span class="mono dim" id="cntBlocked">0</span></div>
                   <div class="dd-footer">
@@ -2179,10 +2185,10 @@
       return `<span class="token-avatar-wrap"><span class="token-avatar ${sizeCls}" style="background:${bg};color:${fg}">${abbr}</span>${badgeHtml}</span>`;
     }
     function routeLabel(r) {
-      return r === 'BLOCKED' ? 'Blocked' : r === 'WATCH' ? 'Watch' : 'Ready';
+      return r === 'BLOCKED' ? 'Blocked' : r === 'WATCH' ? 'Watch' : 'For review';
     }
     function statusTag(status, label) {
-      const txt = label || (status === 'HUMAN_REVIEW' ? 'Ready' : status === 'PASS' ? 'Pass' : status === 'WARN' ? 'Caution' : status === 'BLOCKED' ? 'Blocked' : status === 'UNKNOWN' ? 'Unverified' : status);
+      const txt = label || (status === 'HUMAN_REVIEW' ? 'For review' : status === 'PASS' ? 'Pass' : status === 'WARN' ? 'Caution' : status === 'BLOCKED' ? 'Blocked' : status === 'UNKNOWN' ? 'Unverified' : status);
       return `<span class="status-tag st-${status}"><i></i>${esc(txt)}</span>`;
     }
     function shortRowWhy(r) {
@@ -2494,17 +2500,17 @@
           <div class="macro-s">${rows.length} Kamino reserves · live</div>
         </div>
         <div class="macro-card is-clickable" onclick="setQuickStatus('HUMAN_REVIEW')">
-          <div class="macro-k">Ready to Loop</div>
+          <div class="macro-k">Open for Review</div>
           <div class="macro-v c-green">${fmtUsd(readyTvl)}</div>
-          <div class="macro-s">${readyRows.length} verified markets</div>
+          <div class="macro-s">${readyRows.length} markets, no gate blocking</div>
         </div>
         <div class="macro-card is-clickable" onclick="setQuickStatus('BLOCKED')" data-tip="Collateral sitting in markets blocked by thin DEX exit liquidity, shut borrow reserves, or frozen token accounts.">
           <div class="macro-k">Blocked by Risk Gates</div>
           <div class="macro-v c-red">${fmtUsd(blockedTvl)}</div>
-          <div class="macro-s">${blockedRows.length} markets flagged unsafe</div>
+          <div class="macro-s">${blockedRows.length} markets blocked</div>
         </div>
         <div class="macro-card ${topPick ? 'is-clickable' : ''}" ${topPick ? `onclick="openDrawer('${esc(topPick.cardId)}')"` : ''}>
-          <div class="macro-k">Top Verified Loop</div>
+          <div class="macro-k">Top Loop for Review</div>
           <div class="macro-v c-green">${topApy}</div>
           <div class="macro-s">${topPick ? `${esc(topPick.symbol)} · ${fmtUsd(topPick.kaminoCollateralUsd)} TVL →` : '—'}</div>
         </div>
@@ -3026,7 +3032,7 @@
       if (card.routing === 'WATCH') {
         return `DEX exit works (${x.metrics.exitCoverageAllPoolsPct}% coverage), but native ${a.metrics.issuerName || 'issuer'} redemption on Solana is unverified.`;
       }
-      return `Ready to loop: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} seller-side exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free to borrow.`;
+      return `No gate blocks: ${fmtUsd(x.metrics.summedPoolsReserveUsd)} seller-side exit pools (${x.metrics.exitCoverageAllPoolsPct}%) and ${fmtUsd(e.metrics.totalBorrowAvailableUsd ?? e.metrics.primaryBorrowAvailableUsd)} free to borrow.`;
     }
 
     function borrowBreakdownTip(eMetrics) {

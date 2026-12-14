@@ -47,7 +47,7 @@ A real-world-asset vault on Solana can show $15M to $150M of collateral on Kamin
 2. **Entry.** Is there free liquidity to borrow against it right now?
 3. **Exit.** If you, or a liquidator, must sell $100K of it today, what does the market pay?
 
-Two readings from the scan of 10 Dec 2026 show the gap. `nOPAL` had $14.99M of collateral on Kamino and $11.7K on the buy side of its Solana pools: 0.078% coverage, and no route for a $100K sale. `ONyc` had $150.92M of collateral against $2.02M of pool liquidity, and its borrow reserves had $17,180 free in total.
+Two readings from the scan of 12 Dec 2026 show the gap. `nOPAL` had $14.21M of collateral on Kamino and $15.3K on the buy side of its Solana pools: 0.108% coverage. `ONyc` had $148.95M of collateral against $2.03M of pool liquidity, and its borrow reserves had $1,738 free in total.
 
 ### Where this comes from
 
@@ -69,18 +69,18 @@ Nothing here is an estimate. Each figure is read from public sources on Solana m
 
 ## What it decides
 
-Examples are from the live scan of 10 Dec 2026, 16:57 UTC.
+Examples are from the scan of 12 Dec 2026, 16:11 UTC. The live app rescans on its own, so its figures move.
 
 | Asset | Collateral on Kamino | Seller-side pools | Exit coverage | Access · Entry · Exit | Verdict | Deciding finding |
 |---|---:|---:|---:|---|---|---|
-| `nOPAL` | $14.99M | $11.7K | 0.078% | unknown · unknown · blocked | `BLOCKED` | Coverage under 1%, and Jupiter finds no route for $100K |
-| `ONyc` | $150.92M | $2.02M | 1.34% | unknown · blocked · warn | `BLOCKED` | $17,180 free to borrow across the market's reserves |
-| `PST` | $20.68M | $3.71M | 17.95% | warn · warn · warn | `HUMAN_REVIEW` | Nothing blocks it: $611K free to borrow and thin coverage are warnings |
-| `syrupUSDC` | $39.33M | $4.55M | 11.57% | unknown · pass · warn | `WATCH` | Sells cleanly at $100K; redemption on Solana is unverified |
+| `nOPAL` | $14.21M | $15.3K | 0.108% | unknown · unknown · blocked | `BLOCKED` | Coverage under 1% |
+| `ONyc` | $148.95M | $2.03M | 1.36% | unknown · blocked · warn | `BLOCKED` | $1,738 free to borrow across the market's reserves |
+| `PST` | $21.08M | $3.85M | 18.24% | warn · pass · warn | `HUMAN_REVIEW` | Nothing blocks it: $2.23M free to borrow, and thin coverage is a warning |
+| `syrupUSDC` | $40.07M | $3.14M | 7.85% | unknown · warn · warn | `WATCH` | Sells cleanly at $100K; redemption on Solana is unverified |
 
-Across all 78 reserves: **33 `BLOCKED`, 2 `WATCH`, 43 `HUMAN_REVIEW`**. 37 reserves had a stale quote. For 38 reserves CoinGecko reported no mint or freeze authority and Solana RPC supplied it; where both reported, they agreed in every case.
+Across all 75 reserves: **31 `BLOCKED`, 2 `WATCH`, 42 `HUMAN_REVIEW`**. 34 reserves had a stale quote. For 35 reserves CoinGecko reported no mint or freeze authority and Solana RPC supplied it; where both reported, they agreed in every case.
 
-The 90-day replay of `ONyc` (12 Sep to 10 Dec 2026) shows the same pattern over time: Entry was blocked on 43 of 90 days, utilization peaked at 99.86%, borrow APY peaked at 13.88%, and the pool price dropped more than 2% inside a day on 3 days.
+The 90-day replay of `ONyc` (10 Sep to 8 Dec 2026) shows the same pattern over time: Entry was blocked on 42 of 90 days, utilization peaked at 99.86%, borrow APY peaked at 13.88%, and the pool price dropped more than 2% inside a day on 3 days.
 
 ## How a verdict is made
 
@@ -297,12 +297,12 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 
 1. Open the [live app](https://rebonka-preview.fly.dev). The ribbon under the headline shows the totals of the last scan.
 2. Scroll through **How it works** to see which source feeds which gate.
-3. Click **Open the scanner**. Find `nOPAL`: coverage 0.078%, blocked on Exit.
+3. Click **Open the scanner**. Find `nOPAL`: coverage near 0.1%, blocked on Exit.
 4. Open `ONyc`. Its page shows the verdict, every borrow reserve of the market, the three gates with the finding that blocks Entry, and the sell quote for $100K.
 5. On the same page, open **Technical details & SHA-256 receipts** and pick a receipt. It shows the endpoint, the time and the hash of the response.
 6. Open the 90-day replay for `ONyc` to see the days on which Entry was blocked.
 7. Open `syrupUSDC` and press **Simulate on Solana**: the preflight runs on mainnet and returns the slot and the oracle prices. On `ONyc` the preflight is refused, because the market is blocked.
-8. Optional, with a wallet: connect it, build a loop on a market that is not blocked, and review the transaction before signing. **Positions** then lists it with a close button.
+8. Press **Build & Preview** on a market that is not blocked, for example `PST`: without a wallet it builds the Kamino Multiply transactions and shows their size and steps. With a wallet connected, review the transaction before signing. **Positions** then lists it with a close button.
 
 <p align="center">
   <img src="docs/media/scanner.png" alt="The scanner: macro protocol risk strip ($1.16B monitored), Top 4 Ready Loops ranked by net loop APY, full Kamino markets table with inline exit coverage bars, and bottom-pinned MCP dock." width="820" />
@@ -338,11 +338,11 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 | # | Time | On screen | What to say |
 |---|---|---|---|
 | 1 | 0:00 | Landing headline | Yield tells you why to enter. This tells you whether you can exit |
-| 2 | 0:15 | Ribbon with totals | 78 collateral reserves on Kamino, 33 blocked today |
+| 2 | 0:15 | Ribbon with totals | 75 collateral reserves on Kamino, 31 blocked today |
 | 3 | 0:30 | How it works, five steps | Four sources, three gates, one verdict. No model writes a number |
-| 4 | 0:50 | Scanner, `nOPAL` row | $15M of collateral, $11.7K to sell into. No route for $100K |
-| 5 | 1:10 | `ONyc` market page | $151M of collateral, almost nothing free to borrow. Entry is blocked, and so is execution |
-| 6 | 1:30 | `ONyc` 90-day replay | Blocked on 43 of the last 90 days |
+| 4 | 0:50 | Scanner, `nOPAL` row | $14M of collateral, $15K to sell into |
+| 5 | 1:10 | `ONyc` market page | $149M of collateral, almost nothing free to borrow. Entry is blocked, and so is execution |
+| 6 | 1:30 | `ONyc` 90-day replay | Blocked on 42 of the last 90 days |
 | 7 | 1:50 | `syrupUSDC`, Simulate on Solana | The preflight runs on mainnet: slot, oracle prices, no funds spent |
 | 8 | 2:10 | `syrupUSDC`, build the loop, then Positions | The size is capped by the exit. The wallet signs, and the position appears beside its verdict |
 | 9 | 2:35 | A receipt | Every figure points to a stored API response and its hash |
@@ -367,7 +367,7 @@ pnpm card -- --symbol ONyc           # one asset with quotes at $10K, $100K and 
 pnpm replay -- --symbol syrupUSDC    # 90-day replay for one asset
 pnpm simulate -- --symbol syrupUSDC --size 50000 --leverage 3   # preflight on mainnet, no funds
 pnpm -s mcp                          # MCP server on stdio
-pnpm watch                           # rescan every 30 minutes and log verdict changes
+pnpm watch                           # rescan every 30 minutes (45 on the live app) and log verdict changes
 pnpm watch -- --once                 # one rescan, then exit
 pnpm build && pnpm start             # compiled server
 ```
