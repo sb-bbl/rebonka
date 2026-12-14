@@ -4309,20 +4309,24 @@
         ` : '';
 
       const allSent = (loopExecState.signatures || []).length > 0 && loopExecState.signatures.every((s) => s.confirmed);
-      const hasFatalSim = (r.transactions || []).some((t) => t.simulation?.fatal);
+      const fatalTx = (r.transactions || []).find((t) => t.simulation?.fatal) || null;
+      const hasFatalSim = Boolean(fatalTx);
+      const fatalDetail = fatalTx
+        ? `${fatalTx.label ? esc(fatalTx.label) + ' — ' : ''}${esc(fatalTx.simulation?.errSummary || 'Simulation failed (check wallet balance or lower leverage).')}`
+        : 'Fix the simulation error above (e.g., lower leverage or check balance) before signing.';
       const actionHtml = allSent
         ? ''
         : hasFatalSim
-          ? `<div class="alert-note bad" style="margin-top:9px;font-size:11.5px;"><strong>Blocked by pre-simulation:</strong> Fix the simulation error above (e.g., lower leverage or check balance) before signing.</div>`
+          ? `<div class="alert-note bad" style="margin-top:9px;font-size:11.5px;"><strong>Blocked by pre-simulation:</strong> ${fatalDetail}</div>`
           : walletState.address
             ? `<button type="button" class="exec-sign-btn" ${loopExecState.signing ? 'disabled' : ''} onclick="signAndSendLoopBundle()">${loopExecState.signing ? 'Waiting for wallet signature…' : `Sign &amp; Send in ${esc(walletState.providerName || 'Wallet')} (${r.transactions.length} tx${r.transactions.length > 1 ? 's' : ''})`}</button>`
             : `<button type="button" class="exec-secondary-btn" onclick="toggleWalletConnection()">Connect Phantom / Solflare to sign &amp; execute</button>`;
 
       box.innerHTML = `
         ${noticeHtml}
-        <div class="sim-onchain-res ${simOk ? 'res-ok' : ''}">
+        <div class="sim-onchain-res ${simOk && !hasFatalSim ? 'res-ok' : ''}">
           <div class="sim-onchain-head">
-            <strong class="${simOk ? 'c-green' : 'c-amber'}">${r.transactions.length > 1 ? `${r.transactions.length}-Step` : 'Atomic'} Kamino ${isDepOnly ? 'Deposit' : 'Multiply'} Tx Ready</strong>
+            <strong class="${simOk && !hasFatalSim ? 'c-green' : hasFatalSim ? 'c-red' : 'c-amber'}">${r.transactions.length > 1 ? `${r.transactions.length}-Step` : 'Atomic'} Kamino ${isDepOnly ? 'Deposit' : 'Multiply'} Tx Ready</strong>
             <span class="mono dim" style="font-size:10.5px;">${loopTx ? `${loopTx.txSizeBytes}/1232 B` : ''}</span>
           </div>
           ${r.transactions.length > 1 ? `
@@ -4340,7 +4344,7 @@
               ${r.fees.jupiterPlatformFeeBps > 0 ? `<div class="sim-kv-row"><span class="k">Integrator fee</span><span class="v mono dim">${(r.fees.jupiterPlatformFeeBps / 100).toFixed(2)}%</span></div>` : ''}
             </div>
           ` : ''}
-          ${loopTx?.simulation ? `
+          ${!hasFatalSim && loopTx?.simulation ? `
             <div style="margin-top:8px;padding:7px 9px;border-radius:7px;background:#090b0a;border:1px solid rgba(226,236,228,0.06);font-size:11px;">
               <span class="${simOk ? 'c-green' : 'c-amber'}" style="font-weight:600;">${simOk ? `Mainnet pre-sim passed (${loopTx.simulation.unitsConsumed?.toLocaleString('en-US') ?? '—'} CU)` : 'Mainnet pre-sim note:'}</span>
               ${!simOk && loopTx.simulation.errSummary ? `<div class="muted" style="margin-top:3px;line-height:1.4;">${esc(loopTx.simulation.errSummary)}</div>` : ''}
