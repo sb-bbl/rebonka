@@ -2,6 +2,7 @@
 
 <p align="center">
   <b>Yield tells you why to enter. rebonka tells you whether you can exit.</b><br/>
+  <a href="https://youtu.be/9Z2HDkQhWv8">▶ Demo video (2:21)</a> ·
   <a href="https://rebonka-preview.fly.dev">Live app</a> ·
   <a href="https://rebonka-preview.fly.dev/app">Scanner</a> ·
   <a href="https://rebonka-preview.fly.dev/docs#mcp">Hosted MCP</a> ·
@@ -20,11 +21,12 @@ Built for **Long Tail**, the CoinGecko API hackathon on Solana. *Powered by Coin
 | | |
 |---|---|
 | Repository | https://github.com/sb-bbl/rebonka |
+| Demo video | https://youtu.be/9Z2HDkQhWv8 (2 min 21 s) |
 | Network | Solana mainnet. Scans and preflight checks are read only; a loop or a close is sent only after the user signs it in their own wallet |
 | Protocol covered | Kamino Lend: 53 markets, 75 collateral reserves of $100K or more (~$1.16B monitored) |
 | Data sources | CoinGecko Pro and Onchain API · Kamino Finance API · Jupiter quote API · Solana RPC |
 | Gate rules | [`src/engine/gates.ts`](src/engine/gates.ts), thresholds in [`config/thresholds.json`](config/thresholds.json) |
-| Tests | [`src/engine/`](src/engine) & [`src/mcp/`](src/mcp): gates, preflight, loop builder, positions, watcher, stdio & Streamable HTTP MCP, **40 passing** |
+| Tests | [`src/engine/`](src/engine) & [`src/mcp/`](src/mcp): gates, preflight, loop builder, positions, watcher, stdio & Streamable HTTP MCP, **42 passing** |
 | Live app | https://rebonka-preview.fly.dev (public, no login required) |
 | Hosted MCP | `https://rebonka-preview.fly.dev/mcp` (Streamable HTTP JSON-RPC 2.0, read-only) |
 | Technical docs | https://rebonka-preview.fly.dev/docs ([source](web/docs.html)) |
@@ -305,7 +307,7 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 8. Press **Build & Preview** on a market that is not blocked, for example `PST`: without a wallet it builds the Kamino Multiply transactions and shows their size and steps. With a wallet connected, review the transaction before signing. **Positions** then lists it with a close button.
 
 <p align="center">
-  <img src="docs/media/scanner.png" alt="The scanner: macro protocol risk strip ($1.16B monitored), Top 4 Ready Loops ranked by net loop APY, full Kamino markets table with inline exit coverage bars, and bottom-pinned MCP dock." width="820" />
+  <img src="docs/media/scanner.png" alt="The scanner: macro protocol risk strip ($1.16B monitored), Top 4 Loops for Review ranked by net loop APY, full Kamino markets table with inline exit coverage bars, and bottom-pinned MCP dock." width="820" />
 </p>
 
 <p align="center">
@@ -315,7 +317,7 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 | Screen | Address | What it is for |
 |---|---|---|
 | Landing | `/` | What rebonka checks, with the totals of the last scan |
-| Scanner | `/app` | Macro risk strip, Top 4 Ready Loops, all reserves, filters, market pages, simulators and 90-day History |
+| Scanner | `/app` | Macro risk strip, Top 4 Loops for Review, all reserves, filters, market pages, simulators and 90-day History |
 | Technical docs | `/docs`, `/docs#mcp` | Verdict rule, thresholds, definitions, endpoints, MCP setup, commands |
 | Hosted MCP | `POST /mcp`, `GET /mcp` | Streamable HTTP JSON-RPC 2.0 MCP endpoint (`list_markets`, `get_card`, `preflight`, `recent_changes`) |
 | Watcher alerts | `GET /api/alerts` | Live autonomous watcher status and newest-first verdict-flip timeline |
@@ -334,6 +336,8 @@ Code: [`src/engine/watch.ts`](src/engine/watch.ts), [`src/cli/watch.ts`](src/cli
 | Health | `/healthz` | `{"ok":true,"service":"rebonka"}` |
 
 ## Walkthrough
+
+Demo video, 2 minutes 21 seconds: [https://youtu.be/9Z2HDkQhWv8](https://youtu.be/9Z2HDkQhWv8). The table below is a route to follow by hand in the live app.
 
 | # | Time | On screen | What to say |
 |---|---|---|---|
